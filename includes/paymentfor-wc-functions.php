@@ -1,0 +1,139 @@
+<?php
+/**
+ * Functions.
+ *
+ * @package Paymentfor Gateway for WooCommerce
+ * @since 1.0.0
+ */
+
+/**
+ * Constant definitions.
+ */
+const PAYMENTFOR_WC_METHOD_CARD      = PAYMENTFOR_WC_PREFIX_ID;             // Payment method: Card.
+const PAYMENTFOR_WC_METHOD_CVS       = PAYMENTFOR_WC_PREFIX_ID . '-cvs';    // Payment method: CVS.
+const PAYMENTFOR_WC_METHOD_PAYPAY    = PAYMENTFOR_WC_PREFIX_ID . '-paypay'; // Payment method: PayPay.
+const PAYMENTFOR_WC_SETTINGS_CARD    = 'woocommerce_' . PAYMENTFOR_WC_PREFIX_ID . '_settings';        // Settings: Card.
+const PAYMENTFOR_WC_SETTINGS_CVS     = 'woocommerce_' . PAYMENTFOR_WC_PREFIX_ID . '-cvs_settings';    // Settings: CVS.
+const PAYMENTFOR_WC_SETTINGS_PAYPAY  = 'woocommerce_' . PAYMENTFOR_WC_PREFIX_ID . '-paypay_settings'; // Settings: PayPay.
+const PAYMENTFOR_WC_METAKEY_SID      = '_' . PAYMENTFOR_WC_PREFIX_ID . '_SID'; // Order meta key: SID.
+const PAYMENTFOR_WC_MAX_SID_LENGTH   = 16; // Maximum length available for SID.
+const PAYMENTFOR_WC_TIMESTAMP_LENGTH = 6;  // Length of timestamp suffix in SID.
+
+/**
+ * Generate unique SID.
+ *
+ * @param string $prefix Prefix (max 3 characters recommended).
+ * @param int    $order_id Order ID.
+ * @return string Unique SID (within 16 characters).
+ */
+function paymentfor_wc_generate_sid( $prefix, $order_id ) {
+
+	// Get prefix length.
+	$prefix_len = strlen( $prefix );
+
+	// Calculate maximum length available for order_id.
+	$max_order_id_len = PAYMENTFOR_WC_MAX_SID_LENGTH - $prefix_len - PAYMENTFOR_WC_TIMESTAMP_LENGTH;
+
+	// Truncate order_id from the end if it's too long.
+	$short_order_id = substr( (string) $order_id, -$max_order_id_len );
+
+	// Get last 6 digits of timestamp.
+	$timestamp_suffix = substr( (string) time(), -PAYMENTFOR_WC_TIMESTAMP_LENGTH );
+
+	// Generate SID.
+	$sid = $prefix . $short_order_id . $timestamp_suffix;
+
+	return $sid;
+}
+
+/**
+ * SJIS変換＆文字数制限.
+ *
+ * @param string $value 入力値.
+ * @param int    $limit 文字数制限.
+ *
+ * @return array|false|mixed|string
+ */
+function paymentfor_wc_mb_string_format_sjis( $value, $limit = null ) {
+
+	if ( function_exists( 'mb_convert_encoding' ) ) {
+		$value = mb_convert_encoding( $value, 'SJIS', 'UTF-8' );
+	} elseif ( function_exists( 'iconv' ) ) {
+		$value = iconv( 'UTF-8', 'SJIS//IGNORE', $value );
+	}
+
+	if ( ! is_null( $limit ) && mb_strlen( $value, 'SJIS' ) > $limit ) {
+		$value = mb_substr( $value, 0, $limit, 'SJIS' );
+	}
+
+	return $value;
+}
+
+/**
+ * 国番号（ISO 3166-1 Alpha-2 から Numeric への変換テーブル）
+ *
+ * @param string $country 国コード.
+ * @return string
+ */
+function paymentfor_wc_alpha_to_numeric( $country ) {
+
+	$alpha_to_numeric = array(
+		// アジア・太平洋.
+		'JP' => '392', // 日本.
+		'KR' => '410', // 韓国.
+		'CN' => '156', // 中国.
+		'TW' => '158', // 台湾.
+		'HK' => '344', // 香港.
+		'MO' => '446', // マカオ.
+		'SG' => '702', // シンガポール.
+		'MY' => '458', // マレーシア.
+		'TH' => '764', // タイ.
+		'VN' => '704', // ベトナム.
+		'ID' => '360', // インドネシア.
+		'PH' => '608', // フィリピン.
+		'IN' => '356', // インド.
+		'AU' => '036', // オーストラリア.
+		'NZ' => '554', // ニュージーランド.
+
+		// 北米.
+		'US' => '840', // アメリカ.
+		'CA' => '124', // カナダ.
+		'MX' => '484', // メキシコ.
+
+		// ヨーロッパ.
+		'GB' => '826', // イギリス.
+		'DE' => '276', // ドイツ.
+		'FR' => '250', // フランス.
+		'IT' => '380', // イタリア.
+		'ES' => '724', // スペイン.
+		'NL' => '528', // オランダ.
+		'BE' => '056', // ベルギー.
+		'CH' => '756', // スイス.
+		'AT' => '040', // オーストリア.
+		'SE' => '752', // スウェーデン.
+		'NO' => '578', // ノルウェー.
+		'DK' => '208', // デンマーク.
+		'FI' => '246', // フィンランド.
+		'IE' => '372', // アイルランド.
+		'PT' => '620', // ポルトガル.
+		'GR' => '300', // ギリシャ.
+		'PL' => '616', // ポーランド.
+		'CZ' => '203', // チェコ.
+		'HU' => '348', // ハンガリー.
+		'RU' => '643', // ロシア.
+
+		// その他.
+		'BR' => '076', // ブラジル.
+		'AR' => '032', // アルゼンチン.
+		'CL' => '152', // チリ.
+		'ZA' => '710', // 南アフリカ.
+		'EG' => '818', // エジプト.
+		'AE' => '784', // UAE.
+		'SA' => '682', // サウジアラビア.
+		'IL' => '376', // イスラエル.
+		'TR' => '792', // トルコ.
+	);
+
+	$numeric = ( isset( $alpha_to_numeric[ $country ] ) ) ? $alpha_to_numeric[ $country ] : '';
+	return $numeric;
+}
