@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Paymentfor Gateway for WooCommerce\n"
 "POT-Creation-Date: 2025-09-30T09:00:00+00:00\n"
-"PO-Revision-Date: 2025-11-20 15:48+0900\n"
+"PO-Revision-Date: 2026-01-21 18:41+0900\n"
 "Last-Translator: Welcart Inc. <info@welcart.com>\n"
 "Language-Team: Japanese\n"
 "Language: ja\n"
@@ -16,10 +16,16 @@ msgstr ""
 "X-Domain: paymentfor-wc\n"
 
 msgid "Paymentfor Gateway for WooCommerce enables credit card, convenience store, and PayPay payments in WooCommerce."
-msgstr "「Paymentfor Gateway for WooCommerce」を利用すると、クレジットカード、コンビニエンスストア、PayPayでのお支払いがWooCommerceで可能となります。"
+msgstr "「Paymentfor Gateway for WooCommerce」を利用すると、クレジットカード、コンビニエンスストア、PayPay でのお支払いが WooCommerce で可能となります。"
 
 msgid "Paymentfor"
 msgstr "ペイメントフォー"
+
+msgid "Welcart Inc."
+msgstr "Welcart Inc."
+
+msgid "https://www.welcart.com/"
+msgstr "https://www.welcart.com/"
 
 msgid "Payment Status"
 msgstr "決済ステータス"
@@ -109,19 +115,19 @@ msgid "Current Status:"
 msgstr "現在のステータス:"
 
 msgid "Authorized (Payment Reserved)"
-msgstr "与信済み(支払い予約済み)"
+msgstr "与信済み (支払い予約済み) "
 
 msgid "Captured (Payment Completed)"
-msgstr "決済確定(支払い完了)"
+msgstr "決済確定 (支払い完了) "
 
 msgid "Cancelled (Authorization Cancelled)"
-msgstr "取消済み(与信取消済み)"
+msgstr "取消済み (与信取消済み) "
 
 msgid "Refunded (Sales Cancelled)"
-msgstr "返金済み(売上キャンセル済み)"
+msgstr "返金済み (売上キャンセル済み) "
 
 msgid "Pending (Payment Not Completed)"
-msgstr "保留中(支払い未完了)"
+msgstr "保留中 (支払い未完了) "
 
 msgid "Unknown"
 msgstr "不明"
@@ -131,6 +137,9 @@ msgstr "無効なリクエスト"
 
 msgid "Communication error occurred."
 msgstr "通信エラーが発生しました。"
+
+msgid "Payment gateway refund completed."
+msgstr "売上キャンセルが正常に完了しました。"
 
 msgid "This payment is authorized."
 msgstr "この決済は与信状態です。"
@@ -175,25 +184,28 @@ msgid "Payment cancellation failed."
 msgstr "決済取消に失敗しました。"
 
 msgid "Are you sure you want to capture this payment?"
-msgstr "売上確定を行います。よろしいですか?"
+msgstr "売上確定を行います。よろしいですか ?"
 
 msgid "Are you sure you want to cancel this authorization?"
-msgstr "与信取消を行います。よろしいですか?"
+msgstr "与信取消を行います。よろしいですか ?"
 
 msgid "Are you sure you want to refund this payment?"
-msgstr "売上キャンセルを行います。よろしいですか?"
+msgstr "売上キャンセルを行います。よろしいですか ?"
 
 msgid "Are you sure you want to cancel this payment?"
-msgstr "決済取消を行います。よろしいですか?"
+msgstr "決済取消を行います。よろしいですか ?"
 
 msgid "Invalid response from the server."
 msgstr "サーバーからの応答が不正です。"
+
+msgid "Payment processing failed. Please retry."
+msgstr "決済処理に失敗しました。再試行してください。"
 
 msgid "Your credit card information is incorrect."
 msgstr "クレジットカード情報が誤っています。"
 
 msgid "Are you sure you want to delete the registered credit card?"
-msgstr "登録されているクレジットカードを削除します。よろしいですか?"
+msgstr "登録されているクレジットカードを削除します。よろしいですか ?"
 
 msgid "Update Credit Card"
 msgstr "クレジットカード更新"
@@ -205,7 +217,7 @@ msgid "Credit Card Number"
 msgstr "クレジットカード番号"
 
 msgid "Expiration Date (month / year)"
-msgstr "有効期限(month / year)"
+msgstr "有効期限 (month / year) "
 
 msgid "Security Code"
 msgstr "セキュリティコード"
@@ -223,7 +235,7 @@ msgid "Card user deleted successfully."
 msgstr "カード情報を正常に削除しました。"
 
 msgid "Target user ID does not exist."
-msgstr "対象のユーザーIDが存在しません。"
+msgstr "対象のユーザー ID が存在しません。"
 
 msgid "Failed update card user."
 msgstr "カード情報の更新に失敗しました。"
@@ -241,10 +253,10 @@ msgid "Gateway disabled"
 msgstr "ゲートウェイは無効です"
 
 msgid "IP Code is required."
-msgstr "IPコードを入力してください。"
+msgstr "IP コードを入力してください。"
 
 msgid "IP Password is required."
-msgstr "IPパスワードを入力してください。"
+msgstr "IP パスワードを入力してください。"
 
 msgid "Please enter up to 3 alphanumeric characters."
 msgstr "半角英数字3文字以内で入力してください。"
@@ -277,16 +289,16 @@ msgid "Pay with your credit card."
 msgstr "クレジットカードでお支払い"
 
 msgid "IP Code"
-msgstr "IPコード"
+msgstr "IP コード"
 
 msgid "IP code issued by Paymentfor (alphanumeric)"
-msgstr "ペイメントフォーから発行されるIPコード(半角英数字)"
+msgstr "ペイメントフォーから発行される IP コード (半角英数字) "
 
 msgid "IP Password"
-msgstr "IPパスワード"
+msgstr "IP パスワード"
 
 msgid "IP password issued by Paymentfor (alphanumeric)"
-msgstr "ペイメントフォーから発行されるIPパスワード(半角英数字)"
+msgstr "ペイメントフォーから発行される IP パスワード (半角英数字) "
 
 msgid "Payment Integration Method"
 msgstr "決済接続方法"
@@ -301,16 +313,16 @@ msgid "Link Method redirects to Paymentfor's payment screen. Token Method comple
 msgstr "「リンク方式」は決済時にペイメントフォーの画面に遷移します。「トークン方式」はサイトのチェックアウト画面で決済が完結し、カード情報は安全にトークン化されます。"
 
 msgid "EMV3-D Secure"
-msgstr "EMV3-Dセキュア"
+msgstr "EMV3-D セキュア"
 
 msgid "Enable EMV3-D Secure"
-msgstr "EMV3-Dセキュアを利用する"
+msgstr "EMV3-D セキュアを利用する"
 
 msgid "EMV3-D Secure transfers liability for fraudulent transactions to the card company, reducing chargeback risk for merchants. Strongly recommended as it became mandatory in March 2025."
-msgstr "EMV3-Dセキュアにより、不正利用時の責任がカード会社に移転し、加盟店のチャージバックリスクを軽減します。2025年3月から義務化されているため、有効化を強く推奨します。"
+msgstr "EMV3-D セキュアにより、不正利用時の責任がカード会社に移転し、加盟店のチャージバックリスクを軽減します。2025年3月から義務化されているため、有効化を強く推奨します。"
 
 msgid "Note: When EMV3-D Secure is enabled, payment processing will operate as Link Method (redirect to payment screen) regardless of the Payment Integration Method setting."
-msgstr "注意: EMV3-Dセキュアを有効にした場合、決済接続方法の設定に関わらず、リンク方式（決済画面への遷移）として動作します。"
+msgstr "注意: EMV3-D セキュアを有効にした場合、決済接続方法の設定に関わらず、リンク方式 (決済画面への遷移) として動作します。"
 
 msgid "User ID Payment"
 msgstr "ユーザーID決済"
@@ -379,7 +391,7 @@ msgid "Notification Destinations"
 msgstr "通知先"
 
 msgid "Payment Completion Notification URL:"
-msgstr "決済完了通知先URL:"
+msgstr "決済完了通知先 URL:"
 
 msgid "Save Logs"
 msgstr "ログを保存"
@@ -388,7 +400,7 @@ msgid "Save the log of payment results"
 msgstr "決済結果のログを保存する"
 
 msgid "You can check logs at Status > Logs > paymentfor-gateway-for-woocommerce source."
-msgstr "ステータス &gt; ログ &gt; paymentfor-wcソースでログを確認できます。"
+msgstr "ステータス > ログ > paymentfor-gateway-for-woocommerce ソースでログを確認できます。"
 
 msgid "Use Stored Card"
 msgstr "登録済みカードで支払う"
@@ -424,7 +436,7 @@ msgid "If you need partial refund, please process manually."
 msgstr "部分返金が必要な場合は手動で処理してください。"
 
 msgid "WooCommerce order status updated only."
-msgstr "WooCommerceの返金のみ実行されます。"
+msgstr "WooCommerce の返金のみ実行されます。"
 
 msgid "This payment has not been completed yet."
 msgstr "この決済はまだ完了していません。"
@@ -436,7 +448,7 @@ msgid "Payment gateway refund failed due to communication error."
 msgstr "通信エラーにより返金処理に失敗しました。"
 
 msgid "WooCommerce refund completed. Please process payment gateway refund manually if needed."
-msgstr "WooCommerceの返金は完了しました。必要に応じて手動で処理してください。"
+msgstr "WooCommerce の返金は完了しました。必要に応じて手動で処理してください。"
 
 msgid "Payment gateway refund deadline has passed."
 msgstr "返金処理を実行できる期限を過ぎています。"
@@ -458,6 +470,9 @@ msgstr "「与信のみ」にする場合は、後から手動で売上確定処
 
 msgid "Subscription payment processing failed."
 msgstr "定期購入支払いに失敗しました。"
+
+msgid "Card user does not found."
+msgstr "カードユーザーが見つかりません。"
 
 msgid "Convenience Store Online Payment by Paymentfor"
 msgstr "ペイメントフォー コンビニオンライン決済"
@@ -487,7 +502,7 @@ msgid "Convenience Store Online Payment"
 msgstr "コンビニオンライン決済"
 
 msgid "%d days"
-msgstr "%d日"
+msgstr "%d 日"
 
 msgid "Pay at a convenience store."
 msgstr "コンビニで支払う"
@@ -514,7 +529,7 @@ msgid "Settlement fee"
 msgstr "決済手数料"
 
 msgid "Settlement fee (tax included)"
-msgstr "決済手数料(税込)"
+msgstr "決済手数料 (税込) "
 
 msgid "Enable settlement fee"
 msgstr "決済手数料を設定する"
@@ -529,10 +544,10 @@ msgid "Set the settlement fee"
 msgstr "決済手数料を設定する"
 
 msgid "Total Amount (From:)"
-msgstr "合計金額(～から)"
+msgstr "合計金額 (～から) "
 
 msgid "Total Amount (To:)"
-msgstr "合計金額(～まで)"
+msgstr "合計金額 (～まで) "
 
 msgid "Insert row"
 msgstr "行を挿入"
@@ -592,19 +607,22 @@ msgid "Thank you for your payment. We will begin preparing your order for shipme
 msgstr "お支払いいただきありがとうございます。これより早急に出荷の準備をさせていただきます。"
 
 msgid "Payment Completion (Deposit) Notification URL:"
-msgstr "決済完了(入金)通知先URL:"
+msgstr "決済完了 (入金) 通知先 URL:"
 
 msgid "Cancellation Notification URL:"
-msgstr "取消通知先URL:"
+msgstr "取消通知先 URL:"
 
 msgid "Port: 443"
-msgstr "ポート:443"
+msgstr "ポート: 443"
 
 msgid "Method: POST"
-msgstr "メソッド:POST"
+msgstr "メソッド: POST"
 
 msgid "No convenience store selected for payment."
 msgstr "お支払いコンビニが選択されていません。"
+
+msgid "Invalid convenience store selected."
+msgstr "無効なコンビニが選択されています。"
 
 msgid "The selected convenience store is currently unavailable."
 msgstr "現在、選択したコンビニはご利用できません。"
@@ -616,28 +634,28 @@ msgid "Pay here"
 msgstr "支払いはこちら"
 
 msgid "PayPay Payment by Paymentfor"
-msgstr "ペイメントフォー PayPay決済"
+msgstr "ペイメントフォー PayPay 決済"
 
 msgid "Enables payments using the PayPay payment app. Customers can pay for products quickly and easily."
-msgstr "決済アプリPayPayでお支払いが可能です。お客様はかんたん・スムーズに商品代金をお支払いいただけます。"
+msgstr "決済アプリ PayPay でお支払いが可能です。お客様はかんたん・スムーズに商品代金をお支払いいただけます。"
 
 msgid "Enable PayPay Payment by Paymentfor"
-msgstr "ペイメントフォー PayPay決済を有効化"
+msgstr "ペイメントフォー PayPay 決済を有効化"
 
 msgid "PayPay Payment"
-msgstr "PayPay支払い"
+msgstr "PayPay 支払い"
 
 msgid "Pay with PayPay."
-msgstr "PayPayで支払う"
+msgstr "PayPay で支払う"
 
 msgid "This payment has been cancelled."
 msgstr "この決済は取消済みです。"
 
 msgid "Payment has been cancelled (authorization cancelled)"
-msgstr "決済は取消されました(与信取消済み)"
+msgstr "決済は取消されました (与信取消済み) "
 
 msgid "Payment has been refunded (sales cancelled)"
-msgstr "決済は返金されました(売上キャンセル済み)"
+msgstr "決済は返金されました (売上キャンセル済み) "
 
 msgid "Payment has been cancelled"
 msgstr "決済は取消されました"
@@ -645,8 +663,14 @@ msgstr "決済は取消されました"
 msgid "Payment has been captured"
 msgstr "決済は確定されました"
 
+msgid "Payment is authorized"
+msgstr "決済は与信済みです"
+
 msgid "Payment status unknown"
 msgstr "決済ステータス不明"
 
 msgid "Unknown error"
 msgstr "不明なエラー"
+
+msgid "Payment gateway checkout block for WooCommerce."
+msgstr "WooCommerce 用決済ゲートウェイチェックアウトブロックです。"

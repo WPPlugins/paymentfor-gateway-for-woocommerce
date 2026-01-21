@@ -427,19 +427,31 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 		if ( 'token' === $this->connection_type ) {
 			$this->elements_form();
 		} elseif ( 'link' === $this->connection_type ) {
-			$card_user_id = get_user_meta( get_current_user_id(), '_paymentfor_card_user_id', true );
+			$card_user_id             = get_user_meta( get_current_user_id(), '_paymentfor_card_user_id', true );
+			$is_change_payment_method = isset( $_GET['change_payment_method'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			if ( $this->card_user_id && is_user_logged_in() && ! empty( $card_user_id ) ) :
-				?>
-				<p class="form-row form-row-wide">
-					<input type="radio" class="input-radio" name="paymentfor_select_card" id="paymentfor_select_card-saved" value="saved" checked="checked">
-					<label for="paymentfor_select_card-saved" style="display:inline;"><span><?php esc_html_e( 'Use Stored Card', 'paymentfor-gateway-for-woocommerce' ); ?></span></label>
-				</p>
-				<?php echo $this->number_of_payments_select_field(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-				<p class="form-row form-row-wide">
-					<input type="radio" class="input-radio" name="paymentfor_select_card" id="paymentfor_select_card-new" value="new">
-					<label for="paymentfor_select_card-new" style="display:inline;"><span><?php esc_html_e( 'Use New Card', 'paymentfor-gateway-for-woocommerce' ); ?></span></label>
-				</p>
-				<?php
+				if ( $is_change_payment_method ) :
+					// Subscription payment method change - show only stored card option (no payment plan needed).
+					?>
+					<input type="hidden" name="paymentfor_select_card" value="saved">
+					<p class="form-row form-row-wide">
+						<span><?php esc_html_e( 'Use Stored Card', 'paymentfor-gateway-for-woocommerce' ); ?></span>
+					</p>
+					<?php
+				else :
+					// Normal checkout - show card selection options.
+					?>
+					<p class="form-row form-row-wide">
+						<input type="radio" class="input-radio" name="paymentfor_select_card" id="paymentfor_select_card-saved" value="saved" checked="checked">
+						<label for="paymentfor_select_card-saved" style="display:inline;"><span><?php esc_html_e( 'Use Stored Card', 'paymentfor-gateway-for-woocommerce' ); ?></span></label>
+					</p>
+					<?php echo $this->number_of_payments_select_field(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+					<p class="form-row form-row-wide">
+						<input type="radio" class="input-radio" name="paymentfor_select_card" id="paymentfor_select_card-new" value="new">
+						<label for="paymentfor_select_card-new" style="display:inline;"><span><?php esc_html_e( 'Use New Card', 'paymentfor-gateway-for-woocommerce' ); ?></span></label>
+					</p>
+					<?php
+				endif;
 			endif;
 		}
 		echo '</div>';
@@ -478,17 +490,27 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 		<fieldset id="<?php echo esc_attr( $this->id ); ?>-card-form" class="wc-payment-form" style="background:transparent;">
 		<?php do_action( 'woocommerce_credit_card_form_start', $this->id ); ?>
 		<?php
+		$is_change_payment_method = isset( $_GET['change_payment_method'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( $this->card_user_id && is_user_logged_in() && ! empty( $card_user_id ) ) :
-			?>
-			<p class="form-row form-row-wide">
-				<input type="radio" class="input-radio" name="paymentfor_select_card" id="paymentfor_select_card-saved" value="saved" checked="checked">
-				<label for="paymentfor_select_card-saved" style="display:inline;"><span><?php esc_html_e( 'Use Stored Card', 'paymentfor-gateway-for-woocommerce' ); ?></span></label>
-			</p>
-			<p class="form-row form-row-wide">
-				<input type="radio" class="input-radio" name="paymentfor_select_card" id="paymentfor_select_card-new" value="new">
-				<label for="paymentfor_select_card-new" style="display:inline;"><span><?php esc_html_e( 'Use New Card', 'paymentfor-gateway-for-woocommerce' ); ?></span></label>
-			</p>
-			<?php
+			if ( $is_change_payment_method ) :
+				?>
+				<input type="hidden" name="paymentfor_select_card" value="saved">
+				<p class="form-row form-row-wide">
+					<span><?php esc_html_e( 'Use Stored Card', 'paymentfor-gateway-for-woocommerce' ); ?></span>
+				</p>
+				<?php
+			else :
+				?>
+				<p class="form-row form-row-wide">
+					<input type="radio" class="input-radio" name="paymentfor_select_card" id="paymentfor_select_card-saved" value="saved" checked="checked">
+					<label for="paymentfor_select_card-saved" style="display:inline;"><span><?php esc_html_e( 'Use Stored Card', 'paymentfor-gateway-for-woocommerce' ); ?></span></label>
+				</p>
+				<p class="form-row form-row-wide">
+					<input type="radio" class="input-radio" name="paymentfor_select_card" id="paymentfor_select_card-new" value="new">
+					<label for="paymentfor_select_card-new" style="display:inline;"><span><?php esc_html_e( 'Use New Card', 'paymentfor-gateway-for-woocommerce' ); ?></span></label>
+				</p>
+				<?php
+			endif;
 		endif;
 		?>
 			<div id="paymentfor-new-info" style="<?php echo ( $this->card_user_id && is_user_logged_in() && ! empty( $card_user_id ) ) ? 'display:none;' : ''; ?>">
@@ -499,7 +521,9 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 		?>
 			</div>
 		<?php
-		echo $this->number_of_payments_select_field(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		if ( ! $is_change_payment_method ) {
+			echo $this->number_of_payments_select_field(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
 		?>
 			<div class="paymentfor-errors" role="alert"></div>
 		<?php do_action( 'woocommerce_credit_card_form_end', $this->id ); ?>
@@ -640,6 +664,19 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				}
 			}
 
+			// Subscription payment method change with stored card - no actual payment needed.
+			$is_subscription_payment_method_change = function_exists( 'wcs_is_subscription' ) && wcs_is_subscription( $order_id );
+			if ( $is_subscription_payment_method_change && $user_id_payment ) {
+
+				// Just redirect to subscription page (WooCommerce Subscriptions handles the payment method update).
+				$redirect_url = wc_get_endpoint_url( 'view-subscription', $order_id, wc_get_page_permalink( 'myaccount' ) );
+
+				return array(
+					'result'   => 'success',
+					'redirect' => $redirect_url,
+				);
+			}
+
 			$params            = array();
 			$params['IP']      = $this->ip_code;
 			$params['SID']     = $sid;
@@ -730,7 +767,10 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 			}
 
 			if ( $needs_redirect ) {
-				$order->update_status( 'pending', __( 'Awaiting payment gateway response.', 'paymentfor-gateway-for-woocommerce' ) );
+				$is_subscription = function_exists( 'wcs_is_subscription' ) && wcs_is_subscription( $order_id );
+				if ( ! $is_subscription ) {
+					$order->update_status( 'pending', __( 'Awaiting payment gateway response.', 'paymentfor-gateway-for-woocommerce' ) );
+				}
 
 				$return_url      = str_replace( 'http://', 'https://', home_url( '/?wc-api=' . Paymentfor_WC_Connection::PAYMENTFOR_CARD_RETURN_WC_API ) );
 				$params['OKURL'] = $return_url;
@@ -819,10 +859,19 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				// Remove cart.
 				WC()->cart->empty_cart();
 
-				// Return thank you page redirect.
+				// Return redirect URL.
+				$is_subscription = function_exists( 'wcs_is_subscription' ) && wcs_is_subscription( $order_id );
+				if ( $is_subscription ) {
+					// Subscription payment method change - redirect to subscription detail page.
+					$redirect_url = wc_get_endpoint_url( 'view-subscription', $order_id, wc_get_page_permalink( 'myaccount' ) );
+				} else {
+					// Normal order - redirect to thank you page.
+					$redirect_url = $this->get_return_url( $order );
+				}
+
 				return array(
 					'result'   => 'success',
-					'redirect' => $this->get_return_url( $order ),
+					'redirect' => $redirect_url,
 				);
 			} // phpcs:ignore Squiz.WhiteSpace.ControlStructureSpacing.SpacingAfterOpen
 
@@ -1000,10 +1049,18 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				}
 			}
 
-			WC()->cart->empty_cart();
+			$is_subscription = function_exists( 'wcs_is_subscription' ) && wcs_is_subscription( $order_id );
+			if ( $is_subscription ) {
+				// For subscription payment method change, redirect back to the subscription page.
+				// WooCommerce Subscriptions will handle the success message display.
+				$redirect_url = wc_get_endpoint_url( 'view-subscription', $order_id, wc_get_page_permalink( 'myaccount' ) );
+				wp_redirect( $redirect_url );
+			} else {
+				WC()->cart->empty_cart();
 
-			// Redirect to order received page.
-			wp_redirect( $order->get_checkout_order_received_url() );
+				// Redirect to order received page.
+				wp_redirect( $order->get_checkout_order_received_url() );
+			}
 			die();
 		}
 	}
