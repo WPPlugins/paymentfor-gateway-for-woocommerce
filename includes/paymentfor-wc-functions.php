@@ -62,10 +62,28 @@ function paymentfor_wc_mb_string_format_sjis( $value, $limit = null ) {
 		$value = iconv( 'UTF-8', 'SJIS//IGNORE', $value );
 	}
 
-	if ( ! is_null( $limit ) && mb_strlen( $value, 'SJIS' ) > $limit ) {
-		$value = mb_substr( $value, 0, $limit, 'SJIS' );
+	if ( ! is_null( $limit ) && strlen( $value ) > $limit ) {
+		$value = mb_strcut( $value, 0, $limit, 'SJIS' );
 	}
 
+	return $value;
+}
+
+/**
+ * Trim string to byte limit based on SJIS encoding, returning UTF-8.
+ *
+ * @param string $value Input value in UTF-8.
+ * @param int    $limit Byte limit in SJIS encoding.
+ *
+ * @return string
+ */
+function paymentfor_wc_trim_by_sjis_bytes( $value, $limit ) {
+
+	$sjis = mb_convert_encoding( $value, 'SJIS', 'UTF-8' );
+	if ( strlen( $sjis ) > $limit ) {
+		$sjis  = mb_strcut( $sjis, 0, $limit, 'SJIS' );
+		$value = mb_convert_encoding( $sjis, 'UTF-8', 'SJIS' );
+	}
 	return $value;
 }
 

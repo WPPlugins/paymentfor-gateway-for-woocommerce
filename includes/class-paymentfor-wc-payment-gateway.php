@@ -740,8 +740,8 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 						$params['BILL_ADDR_STATE'] = $matches[1];
 					}
 					$params['BILL_ADDR_ZIP']  = str_replace( '-', '', $order->get_billing_postcode() );
-					$params['BILL_ADDR_CITY'] = paymentfor_wc_mb_string_format_sjis( $order->get_billing_city() );
-					$params['BILL_ADDR_LINE'] = paymentfor_wc_mb_string_format_sjis( $order->get_billing_address_1() );
+					$params['BILL_ADDR_CITY'] = paymentfor_wc_mb_string_format_sjis( $order->get_billing_city(), 50 );
+					$params['BILL_ADDR_LINE'] = paymentfor_wc_mb_string_format_sjis( $order->get_billing_address_1(), 144 );
 				}
 				$country_calling_code  = WC()->countries->get_country_calling_code( $billing_country );
 				$calling_code_number   = str_replace( '+', '', $country_calling_code );

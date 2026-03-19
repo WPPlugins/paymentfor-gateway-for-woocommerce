@@ -4,10 +4,10 @@
  * Description: Paymentfor Gateway for WooCommerce enables credit card, convenience store, and PayPay payments in WooCommerce.
  * Author: Welcart Inc.
  * Author URI: https://www.welcart.com/
- * Version: 1.0.1
+ * Version: 1.0.2
  * Requires Plugins: woocommerce
  * WC requires at least: 3.5
- * WC tested up to: 10.4
+ * WC tested up to: 10.6
  * License: GNU General Public License v2.0
  * License URI: http://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: paymentfor-gateway-for-woocommerce
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'PAYMENTFOR_WC_VERSION', '1.0.1' );
+define( 'PAYMENTFOR_WC_VERSION', '1.0.2' );
 define( 'PAYMENTFOR_WC_PLUGIN_FILE', __FILE__ );
 define( 'PAYMENTFOR_WC_PLUGIN_DIR', untrailingslashit( __DIR__ ) );
 define( 'PAYMENTFOR_WC_PLUGIN_URL', untrailingslashit( plugin_dir_url( __FILE__ ) ) );

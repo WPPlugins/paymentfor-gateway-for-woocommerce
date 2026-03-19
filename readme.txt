@@ -4,7 +4,7 @@ Tags: credit card, payment gateway, woocommerce, convenience store, paypay
 Requires at least: 5.6
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -139,6 +139,11 @@ For merchant account questions, contact Payment for, Inc. at https://www.payment
 
 
 == Changelog ==
+
+= 1.0.2 =
+-----------
+19 Mar 2026
+* Update - Update - Fixed a bug where the payment request failed when a product name exceeded the character limit.
 
 = 1.0.1 =
 -----------

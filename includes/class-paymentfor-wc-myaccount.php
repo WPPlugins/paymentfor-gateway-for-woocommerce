@@ -253,17 +253,18 @@ class Paymentfor_WC_MyAccount {
 				$params['IP_USER_ID'] = $card_user_id;
 				$params['OKURL']      = str_replace( 'http://', 'https://', home_url( '/?wc-api=paymentfor_card_return&result=ok' ) );
 				$params['RT']         = str_replace( 'http://', 'https://', home_url( '/?wc-api=paymentfor_card_return&result=cancel' ) );
-				$params['NAME1']      = $customer->billing_last_name;
-				$params['NAME2']      = $customer->billing_first_name;
+				$params['NAME1']      = paymentfor_wc_trim_by_sjis_bytes( $customer->billing_last_name, 20 );
+				$params['NAME2']      = paymentfor_wc_trim_by_sjis_bytes( $customer->billing_first_name, 20 );
 				if ( 'JP' === $customer->billing_country ) {
 					$billing_yomigana_last_name  = get_user_meta( $customer_id, 'billing_yomigana_last_name', true );
 					$billing_yomigana_first_name = get_user_meta( $customer_id, 'billing_yomigana_first_name', true );
 					if ( $billing_yomigana_last_name && $billing_yomigana_first_name ) {
-						$params['KANA1'] = $billing_yomigana_last_name;
-						$params['KANA2'] = $billing_yomigana_first_name;
+						$params['KANA1'] = paymentfor_wc_trim_by_sjis_bytes( $billing_yomigana_last_name, 20 );
+						$params['KANA2'] = paymentfor_wc_trim_by_sjis_bytes( $billing_yomigana_first_name, 20 );
 					}
 					$state   = $customer->billing_state;
 					$address = WC()->countries->get_states( $customer->billing_country )[ $state ] . $customer->billing_city . $customer->billing_address_1 . $customer->billing_address_2;
+					$address = paymentfor_wc_trim_by_sjis_bytes( $address, 100 );
 				}
 				$params['TEL'] = substr( str_replace( '-', '', $customer->billing_phone ), 0, 11 );
 				if ( $address ) {
@@ -281,8 +282,8 @@ class Paymentfor_WC_MyAccount {
 							$params['BILL_ADDR_STATE'] = $matches[1];
 						}
 						$params['BILL_ADDR_ZIP']  = str_replace( '-', '', $customer->billing_postcode );
-						$params['BILL_ADDR_CITY'] = $customer->billing_city;
-						$params['BILL_ADDR_LINE'] = $customer->billing_address_1;
+						$params['BILL_ADDR_CITY'] = paymentfor_wc_trim_by_sjis_bytes( $customer->billing_city, 50 );
+						$params['BILL_ADDR_LINE'] = paymentfor_wc_trim_by_sjis_bytes( $customer->billing_address_1, 144 );
 					}
 					$country_calling_code  = WC()->countries->get_country_calling_code( $customer->billing_country );
 					$calling_code_number   = str_replace( '+', '', $country_calling_code );
