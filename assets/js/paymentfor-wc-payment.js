@@ -61,17 +61,21 @@ jQuery(function($) {
 		},
 
 		block: function() {
-			paymentfor.form.block({
-				message: null,
-				overlayCSS: {
-					background: '#fff',
-					opacity: 0.6
-				}
-			});
+			if ( paymentfor.form ) {
+				paymentfor.form.block({
+					message: null,
+					overlayCSS: {
+						background: '#fff',
+						opacity: 0.6
+					}
+				});
+			}
 		},
 
 		unblock: function() {
-			paymentfor.form.unblock();
+			if ( paymentfor.form ) {
+				paymentfor.form.unblock();
+			}
 			$('form.checkout, #order_review, .processing').removeClass('processing').unblock();
 			$('.blockUI, .blockOverlay, .blockMsg').remove();
 			$.unblockUI();
@@ -136,9 +140,11 @@ jQuery(function($) {
 
 		submit_error: function( error_message ) {
 			$('.woocommerce-NoticeGroup-checkout, .woocommerce-error, .woocommerce-message').remove();
-			paymentfor.form.prepend('<div class="woocommerce-NoticeGroup woocommerce-NoticeGroup-checkout">'+error_message+'</div>');
-			paymentfor.form.removeClass('processing').unblock();
-			paymentfor.form.find('.input-text, select, input:checkbox').trigger('validate').trigger('blur');
+			if ( paymentfor.form ) {
+				paymentfor.form.prepend('<div class="woocommerce-NoticeGroup woocommerce-NoticeGroup-checkout">'+error_message+'</div>');
+				paymentfor.form.removeClass('processing').unblock();
+				paymentfor.form.find('.input-text, select, input:checkbox').trigger('validate').trigger('blur');
+			}
 			paymentfor.scroll_to_notices();
 			$(document.body).trigger('checkout_error');
 			paymentfor.unblock();

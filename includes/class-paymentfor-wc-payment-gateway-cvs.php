@@ -132,9 +132,10 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 		// add_filter( 'woocommerce_payment_complete_order_status', array( $this, 'payment_complete_order_status' ), 10, 3 );
 		add_action( 'woocommerce_api_' . Paymentfor_WC_Connection::PAYMENTFOR_CVS_CALLBACK_WC_API, array( $this, 'response_hook_handler' ) );
 		add_action( 'woocommerce_api_' . Paymentfor_WC_Connection::PAYMENTFOR_CVS_CAN_CALLBACK_WC_API, array( $this, 'response_cancel_hook_handler' ) );
-		add_filter( 'woocommerce_email_subject_customer_processing_order', array( $this, 'change_email_subject' ), 1, 2 );
-		add_filter( 'woocommerce_email_heading_customer_processing_order', array( $this, 'change_email_heading' ), 1, 2 );
-		add_action( 'woocommerce_email_before_order_table', array( $this, 'change_email_instructions' ), 1, 2 );
+		add_filter( 'woocommerce_email_subject_customer_processing_order', array( $this, 'change_email_subject' ), 10, 2 );
+		add_filter( 'woocommerce_email_heading_customer_processing_order', array( $this, 'change_email_heading' ), 10, 2 );
+		add_action( 'woocommerce_email_before_order_table', array( $this, 'change_email_instructions' ), 10, 2 );
+		add_action( 'woocommerce_email_after_order_table', array( $this, 'add_cvs_payment_info_to_email' ), 10, 4 );
 	}
 
 	/**
@@ -682,7 +683,7 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 			} else {
 				$order->payment_complete();
 			}
-			$order->update_status( 'wc-processing' );
+			$order->update_status( 'wc-on-hold' );
 
 			// Remove cart.
 			WC()->cart->empty_cart();
@@ -731,6 +732,12 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 		if ( isset( $response[1] ) ) {
 			$order->update_meta_data( PAYMENTFOR_WC_METAKEY_SID, sanitize_text_field( wp_unslash( $response[1] ) ) );
 		}
+		if ( isset( $response[3] ) ) {
+			$order->update_meta_data( PAYMENTFOR_WC_METAKEY_CVS_SHNO, sanitize_text_field( wp_unslash( $response[3] ) ) );
+		}
+		if ( isset( $response[6] ) ) {
+			$order->update_meta_data( PAYMENTFOR_WC_METAKEY_CVS_FURL, sanitize_url( wp_unslash( $response[6] ) ) );
+		}
 
 		$log_data = array(
 			'seq'          => '',
@@ -745,7 +752,7 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 			sanitize_text_field( wp_unslash( $response[1] ) ),
 			$log_data
 		);
-		$message = __( 'Payment is completed.', 'paymentfor-gateway-for-woocommerce' );
+		$message = __( 'Convenience store payment application accepted. Awaiting payment.', 'paymentfor-gateway-for-woocommerce' );
 
 		$order->add_order_note( $message );
 
@@ -757,6 +764,51 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 		WC()->cart->empty_cart();
 
 		do_action( 'paymentfor_wc_process_response', $response, $order );
+	}
+
+	/**
+	 * Adds CVS payment information to the order email.
+	 *
+	 * @param WC_Order $order         The order object.
+	 * @param bool     $sent_to_admin Whether the email is sent to admin.
+	 * @param bool     $plain_text    Whether the email is plain text.
+	 * @param WC_Email $email         The email object.
+	 * @return void
+	 */
+	public function add_cvs_payment_info_to_email( $order, $sent_to_admin, $plain_text, $email ) {
+
+		if ( $sent_to_admin ) {
+			return;
+		}
+		if ( $this->id !== $order->get_payment_method() ) {
+			return;
+		}
+		if ( ! ( $email instanceof WC_Email_Customer_On_Hold_Order ) ) {
+			return;
+		}
+		$shno = $order->get_meta( PAYMENTFOR_WC_METAKEY_CVS_SHNO, true );
+		$furl = $order->get_meta( PAYMENTFOR_WC_METAKEY_CVS_FURL, true );
+		if ( empty( $shno ) && empty( $furl ) ) {
+			return;
+		}
+		if ( $plain_text ) {
+			if ( ! empty( $shno ) ) {
+				echo esc_html__( 'Payment Number', 'paymentfor-gateway-for-woocommerce' ) . ': ' . esc_html( $shno ) . "\n";
+			}
+			if ( ! empty( $furl ) ) {
+				echo esc_html__( 'Payment Information URL', 'paymentfor-gateway-for-woocommerce' ) . ': ' . esc_url( $furl ) . "\n";
+			}
+		} else {
+			echo '<h2>' . esc_html__( 'Payment Information', 'paymentfor-gateway-for-woocommerce' ) . '</h2>';
+			echo '<table><tbody>';
+			if ( ! empty( $shno ) ) {
+				echo '<tr><th>' . esc_html__( 'Payment Number', 'paymentfor-gateway-for-woocommerce' ) . '</th><td>' . esc_html( $shno ) . '</td></tr>';
+			}
+			if ( ! empty( $furl ) ) {
+				echo '<tr><th>' . esc_html__( 'Payment Information URL', 'paymentfor-gateway-for-woocommerce' ) . '</th><td><a href="' . esc_url( $furl ) . '">' . esc_url( $furl ) . '</a></td></tr>';
+			}
+			echo '</tbody></table>';
+		}
 	}
 
 	/**
@@ -922,7 +974,7 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 			if ( ! $order ) {
 				throw new Exception();
 			}
-			if ( 'processing' !== $order->get_status() ) {
+			if ( 'on-hold' !== $order->get_status() ) {
 				throw new Exception();
 			}
 
@@ -950,6 +1002,9 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 				$sid,
 				$log_data
 			);
+
+			$order->add_order_note( __( 'Payment is completed.', 'paymentfor-gateway-for-woocommerce' ) );
+			$order->update_status( 'wc-processing' );
 
 			// Response code.
 			$this->send_response_code();

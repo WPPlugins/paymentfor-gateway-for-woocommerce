@@ -15,7 +15,9 @@ const PAYMENTFOR_WC_METHOD_PAYPAY    = PAYMENTFOR_WC_PREFIX_ID . '-paypay'; // P
 const PAYMENTFOR_WC_SETTINGS_CARD    = 'woocommerce_' . PAYMENTFOR_WC_PREFIX_ID . '_settings';        // Settings: Card.
 const PAYMENTFOR_WC_SETTINGS_CVS     = 'woocommerce_' . PAYMENTFOR_WC_PREFIX_ID . '-cvs_settings';    // Settings: CVS.
 const PAYMENTFOR_WC_SETTINGS_PAYPAY  = 'woocommerce_' . PAYMENTFOR_WC_PREFIX_ID . '-paypay_settings'; // Settings: PayPay.
-const PAYMENTFOR_WC_METAKEY_SID      = '_' . PAYMENTFOR_WC_PREFIX_ID . '_SID'; // Order meta key: SID.
+const PAYMENTFOR_WC_METAKEY_SID      = '_' . PAYMENTFOR_WC_PREFIX_ID . '_SID';      // Order meta key: SID.
+const PAYMENTFOR_WC_METAKEY_CVS_SHNO = '_' . PAYMENTFOR_WC_PREFIX_ID . '_CVS_SHNO'; // Order meta key: CVS payment number.
+const PAYMENTFOR_WC_METAKEY_CVS_FURL = '_' . PAYMENTFOR_WC_PREFIX_ID . '_CVS_FURL'; // Order meta key: CVS payment URL.
 const PAYMENTFOR_WC_MAX_SID_LENGTH   = 16; // Maximum length available for SID.
 const PAYMENTFOR_WC_TIMESTAMP_LENGTH = 6;  // Length of timestamp suffix in SID.
 

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Paymentfor Gateway for WooCommerce\n"
 "POT-Creation-Date: 2025-09-30T09:00:00+00:00\n"
-"PO-Revision-Date: 2026-01-21 18:41+0900\n"
+"PO-Revision-Date: 2026-03-31 14:27+0900\n"
 "Last-Translator: Welcart Inc. <info@welcart.com>\n"
 "Language-Team: Japanese\n"
 "Language: ja\n"
@@ -12,7 +12,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Poedit 3.8\n"
+"X-Generator: Poedit 3.9\n"
 "X-Domain: paymentfor-wc\n"
 
 msgid "Paymentfor Gateway for WooCommerce enables credit card, convenience store, and PayPay payments in WooCommerce."
@@ -417,6 +417,9 @@ msgstr "決済ゲートウェイからの応答待ちです。"
 msgid "Credit is completed."
 msgstr "与信が完了しました。"
 
+msgid "Convenience store payment application accepted. Awaiting payment."
+msgstr "コンビニ決済の申込みを受け付けました。入金待ちです。"
+
 msgid "Payment is completed."
 msgstr "決済が完了しました。"
 
@@ -588,6 +591,9 @@ msgstr "お客様の入金後にペイメントフォーから送られる入金
 msgid "Convenience Store Payment Confirmation Notice"
 msgstr "コンビニ決済入金確認完了のご連絡"
 
+msgid "Convenience Store Payment Instructions"
+msgstr "コンビニ決済お支払い番号のご案内"
+
 msgid "Payment Confirmation Email Header"
 msgstr "入金通知メールの見出し"
 
@@ -597,6 +603,9 @@ msgstr "お客様の入金後にペイメントフォーから送られる入金
 msgid "We have confirmed payment for your order."
 msgstr "お客様のご注文の入金を確認しました。"
 
+msgid "Your payment number has been issued."
+msgstr "お支払い番号が発行されました。"
+
 msgid "Payment Confirmation Email Body"
 msgstr "入金通知メールの本文"
 
@@ -605,6 +614,9 @@ msgstr "お客様の入金後にペイメントフォーから送られる入金
 
 msgid "Thank you for your payment. We will begin preparing your order for shipment as soon as possible."
 msgstr "お支払いいただきありがとうございます。これより早急に出荷の準備をさせていただきます。"
+
+msgid "Please complete your payment at the convenience store by the deadline shown below."
+msgstr "下記の期限までにコンビニにてお支払いをお済ませください。"
 
 msgid "Payment Completion (Deposit) Notification URL:"
 msgstr "決済完了 (入金) 通知先 URL:"
@@ -674,3 +686,12 @@ msgstr "不明なエラー"
 
 msgid "Payment gateway checkout block for WooCommerce."
 msgstr "WooCommerce 用決済ゲートウェイチェックアウトブロックです。"
+
+msgid "Payment Information"
+msgstr "お支払い情報"
+
+msgid "Payment Number"
+msgstr "支払番号"
+
+msgid "Payment Information URL"
+msgstr "支払情報URL"
