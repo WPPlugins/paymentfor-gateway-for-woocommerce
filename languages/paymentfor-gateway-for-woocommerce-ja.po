@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Paymentfor Gateway for WooCommerce\n"
 "POT-Creation-Date: 2025-09-30T09:00:00+00:00\n"
-"PO-Revision-Date: 2026-03-31 14:27+0900\n"
+"PO-Revision-Date: 2026-07-29 15:31+0900\n"
 "Last-Translator: Welcart Inc. <info@welcart.com>\n"
 "Language-Team: Japanese\n"
 "Language: ja\n"
@@ -484,19 +484,19 @@ msgid "Customers can pay at convenience stores by presenting the payment number 
 msgstr "コンビニオンライン決済は、注文時に画面上に表示された支払番号をコンビニに提示、もしくは店頭端末を利用してお支払いいただくシステムです。"
 
 msgid "Seven-Eleven"
-msgstr "セブンイレブン"
+msgstr "セブン－イレブン"
 
 msgid "FamilyMart"
 msgstr "ファミリーマート"
 
-msgid "Ministop"
-msgstr "ミニストップ"
+msgid "Lawson / Ministop"
+msgstr "ローソン・ミニストップ"
 
 msgid "Seicomart"
 msgstr "セイコーマート"
 
-msgid "Daily Yamazaki / Yamazaki Daily Store"
-msgstr "デイリーヤマザキ・ヤマザキデイリーストアー"
+msgid "Daily Yamazaki / Yamazaki Daily"
+msgstr "デイリーヤマザキ・ヤマザキデイリー"
 
 msgid "Enable Convenience Store Online Payment by Paymentfor"
 msgstr "ペイメントフォー コンビニオンライン決済を有効化"

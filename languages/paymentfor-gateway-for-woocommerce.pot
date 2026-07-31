@@ -484,19 +484,19 @@ msgid "Customers can pay at convenience stores by presenting the payment number 
 msgstr "コンビニオンライン決済は、注文時に画面上に表示された支払番号をコンビニに提示、もしくは店頭端末を利用してお支払いいただくシステムです。"
 
 msgid "Seven-Eleven"
-msgstr "セブンイレブン"
+msgstr "セブン－イレブン"
 
 msgid "FamilyMart"
 msgstr "ファミリーマート"
 
-msgid "Ministop"
-msgstr "ミニストップ"
+msgid "Lawson / Ministop"
+msgstr "ローソン・ミニストップ"
 
 msgid "Seicomart"
 msgstr "セイコーマート"
 
-msgid "Daily Yamazaki / Yamazaki Daily Store"
-msgstr "デイリーヤマザキ・ヤマザキデイリーストアー"
+msgid "Daily Yamazaki / Yamazaki Daily"
+msgstr "デイリーヤマザキ・ヤマザキデイリー"
 
 msgid "Enable Convenience Store Online Payment by Paymentfor"
 msgstr "ペイメントフォー コンビニオンライン決済を有効化"

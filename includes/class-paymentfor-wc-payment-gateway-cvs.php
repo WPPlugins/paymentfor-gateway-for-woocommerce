@@ -156,9 +156,9 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 		return array(
 			'2'  => __( 'Seven-Eleven', 'paymentfor-gateway-for-woocommerce' ),
 			'3'  => __( 'FamilyMart', 'paymentfor-gateway-for-woocommerce' ),
-			'5'  => __( 'Ministop', 'paymentfor-gateway-for-woocommerce' ),
+			'5'  => __( 'Lawson / Ministop', 'paymentfor-gateway-for-woocommerce' ),
 			'6'  => __( 'Seicomart', 'paymentfor-gateway-for-woocommerce' ),
-			'73' => __( 'Daily Yamazaki / Yamazaki Daily Store', 'paymentfor-gateway-for-woocommerce' ),
+			'73' => __( 'Daily Yamazaki / Yamazaki Daily', 'paymentfor-gateway-for-woocommerce' ),
 		);
 	}
 
