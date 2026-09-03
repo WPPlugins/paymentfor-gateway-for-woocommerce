@@ -2,9 +2,9 @@
 Contributors: welcart, paymentfor
 Tags: credit card, payment gateway, woocommerce, convenience store, paypay
 Requires at least: 5.6
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.4
+Stable tag: 1.0.5
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,7 +22,7 @@ Supported payment methods include credit card payments (non-pass-through token-b
 * WordPress 5.6 or newer.
 * PHP 7.4 or newer.
 * WooCommerce 3.0 or newer.
-* WooCommerce Subscriptions tested up to 9.0 (for subscription payments).
+* WooCommerce Subscriptions tested up to 9.1 (for subscription payments).
 * SSL certificate required (SHA2 algorithm, TLS 1.2 only).
 * Merchant account with Payment for, Inc.
 
@@ -139,6 +139,11 @@ For merchant account questions, contact Payment for, Inc. at https://www.payment
 
 
 == Changelog ==
+
+= 1.0.5 =
+-----------
+3 Sep 2026
+* Fix - Fixed a bug where CVS online payment showed a "phone number is required" error when "Use same address for billing" was checked on the block checkout.
 
 = 1.0.4 =
 -----------
