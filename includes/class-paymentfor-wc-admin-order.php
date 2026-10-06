@@ -165,7 +165,7 @@ class Paymentfor_WC_Admin_Order {
 	 */
 	public function meta_box( $post_type, $post ) {
 
-		if ( 'shop_order' !== $post_type ) {
+		if ( 'shop_order' !== $post_type && wc_get_page_screen_id( 'shop-order' ) !== $post_type ) {
 			return;
 		}
 

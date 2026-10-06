@@ -21,6 +21,8 @@ const PAYMENTFOR_WC_METAKEY_CVS_FURL = '_' . PAYMENTFOR_WC_PREFIX_ID . '_CVS_FUR
 const PAYMENTFOR_WC_MAX_SID_LENGTH   = 16; // Maximum length available for SID.
 const PAYMENTFOR_WC_TIMESTAMP_LENGTH = 6;  // Length of timestamp suffix in SID.
 
+const PAYMENTFOR_WC_NOTIFICATION_IP_RANGES = array( '27.110.52.0/27' ); // Source IP ranges of Payment for notifications.
+
 /**
  * Generate unique SID.
  *
@@ -46,6 +48,49 @@ function paymentfor_wc_generate_sid( $prefix, $order_id ) {
 	$sid = $prefix . $short_order_id . $timestamp_suffix;
 
 	return $sid;
+}
+
+/**
+ * Whether the SID was generated for the order by paymentfor_wc_generate_sid().
+ *
+ * @since 1.0.6
+ * @param string $sid      SID.
+ * @param string $prefix   Prefix.
+ * @param int    $order_id Order ID.
+ * @return bool
+ */
+function paymentfor_wc_is_sid_for_order( $sid, $prefix, $order_id ) {
+
+	$max_order_id_len = PAYMENTFOR_WC_MAX_SID_LENGTH - strlen( $prefix ) - PAYMENTFOR_WC_TIMESTAMP_LENGTH;
+	$short_order_id   = substr( (string) $order_id, -$max_order_id_len );
+	$pattern          = '/^' . preg_quote( $prefix . $short_order_id, '/' ) . '\d{' . PAYMENTFOR_WC_TIMESTAMP_LENGTH . '}$/';
+
+	return 1 === preg_match( $pattern, (string) $sid );
+}
+
+/**
+ * Whether the current request comes from the Payment for notification server.
+ *
+ * @since 1.0.6
+ * @return bool
+ */
+function paymentfor_wc_is_notification_ip() {
+
+	$remote_ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+	$ip_long   = ip2long( $remote_ip );
+	if ( false === $ip_long ) {
+		return false;
+	}
+
+	foreach ( PAYMENTFOR_WC_NOTIFICATION_IP_RANGES as $range ) {
+		list( $subnet, $bits ) = explode( '/', $range );
+		$mask                  = -1 << ( 32 - (int) $bits );
+		if ( ( $ip_long & $mask ) === ( ip2long( $subnet ) & $mask ) ) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 /**

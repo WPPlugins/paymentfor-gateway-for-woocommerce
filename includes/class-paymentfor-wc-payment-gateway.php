@@ -979,6 +979,11 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		if ( $error || $error_code ) {
+			// The return request can be forged, so only a pending order with its own SID is marked as failed.
+			if ( ! $order->has_status( 'pending' ) || ! paymentfor_wc_is_sid_for_order( $url_sid, $this->card_prefix, $order_id ) ) {
+				$this->redirect_to_checkout_with_error( $order_id );
+			}
+
 			$order->update_status( 'failed', __( 'Payment failed at gateway.', 'paymentfor-gateway-for-woocommerce' ) );
 
 			$response_data = array( 'ERROR', $error, $error_code );
@@ -1014,32 +1019,12 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 			$this->redirect_to_checkout_with_error( $order_id );
 
 		} else {
-			if ( '1' === $this->card_kakutei ) {
-				$order->payment_complete();
-			} else {
-				$order->update_status( 'processing', __( 'Credit is completed.', 'paymentfor-gateway-for-woocommerce' ) );
-			}
-
-			if ( ! Paymentfor_WC_Payment_Logger::has_log( $order_id, $url_sid ) ) {
-				$log_data = array(
-					'seq'          => '',
-					'response'     => array( 'OK', $url_sid ),
-					'status'       => ( '1' === $this->card_kakutei ) ? 'capture' : 'authorize',
-					'payment_type' => 'card',
-					'log_type'     => 'redirect_success',
-					'cvs_store'    => '',
-				);
-				Paymentfor_WC_Payment_Logger::add_log( $order_id, $url_sid, $log_data );
-			}
-
+			// The order status is updated only by the payment completion notification.
 			if ( $this->logging ) {
 				$log_message  = 'Card Payment Success Return - Order ID: ' . $order_id . ', SID: ' . $url_sid;
 				$log_message .= ', Status: ' . ( ( '1' === $this->card_kakutei ) ? 'capture' : 'authorize' );
 				Paymentfor_WC_Logger::add_log( $log_message );
 			}
-
-			$order->update_meta_data( PAYMENTFOR_WC_METAKEY_SID, $url_sid );
-			$order->save();
 
 			if ( $this->card_user_id && is_user_logged_in() ) {
 				$customer_id  = get_current_user_id();
@@ -1117,6 +1102,10 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				throw new Exception();
 			}
 
+			if ( ! paymentfor_wc_is_notification_ip() ) {
+				throw new Exception( 'invalid_source' );
+			}
+
 			$seq     = filter_input( INPUT_POST, 'SEQ', FILTER_SANITIZE_NUMBER_INT );
 			$date    = filter_input( INPUT_POST, 'DATE', FILTER_SANITIZE_SPECIAL_CHARS );
 			$time    = filter_input( INPUT_POST, 'TIME', FILTER_SANITIZE_SPECIAL_CHARS );
@@ -1146,8 +1135,16 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				throw new Exception();
 			}
 
-			if ( 'pending' !== $order->get_status() && 'processing' !== $order->get_status() ) {
-				throw new Exception();
+			if ( ! $order->has_status( array( 'pending', 'on-hold', 'failed' ) ) ) {
+				throw new Exception( 'invalid_status' );
+			}
+
+			if ( ! paymentfor_wc_is_sid_for_order( $sid, $this->card_prefix, $order_id ) ) {
+				throw new Exception( 'sid_mismatch' );
+			}
+
+			if ( ! ctype_digit( (string) $kingaku ) || (int) round( (float) $order->get_total() ) !== (int) $kingaku ) {
+				throw new Exception( 'amount_mismatch' );
 			}
 
 			$response = array(
@@ -1178,17 +1175,23 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 			$order->update_meta_data( PAYMENTFOR_WC_METAKEY_SID, $sid );
 			$order->save();
 
-			// Update order status to processing if pending.
-			if ( 'pending' === $order->get_status() ) {
+			// Update order status to processing.
+			if ( '1' === $this->card_kakutei ) {
+				$order->payment_complete();
+			} else {
 				$order->set_status( 'processing' );
 				$order->save();
-				$order->add_order_note( __( 'Payment completed by payment gateway notification.', 'paymentfor-gateway-for-woocommerce' ) );
 			}
+			$order->add_order_note( __( 'Payment completed by payment gateway notification.', 'paymentfor-gateway-for-woocommerce' ) );
 
 			// Response code.
 			$this->send_response_code();
 
 		} catch ( Exception $e ) {
+
+			if ( '' !== $e->getMessage() ) {
+				Paymentfor_WC_Logger::add_log( 'Card notification rejected - Order ID: ' . absint( $order_id ) . ', Reason: ' . $e->getMessage(), 'warning' );
+			}
 
 			// Response code.
 			$this->send_response_code();
@@ -1219,82 +1222,6 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 		$order = wc_get_order( $order_id );
 		if ( ! $order || PAYMENTFOR_WC_METHOD_CARD !== $order->get_payment_method() ) {
 			return;
-		}
-
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- External payment gateway callback, nonce not applicable.
-		$url_sid          = isset( $_GET['SID'] ) ? sanitize_text_field( wp_unslash( $_GET['SID'] ) ) : '';
-		$is_redirect_flow = ! empty( $url_sid );
-
-		if ( $is_redirect_flow ) {
-			$error        = isset( $_GET['ERROR'] ) ? sanitize_text_field( wp_unslash( $_GET['ERROR'] ) ) : '';
-			$error_code   = isset( $_GET['ERROR_CODE'] ) ? sanitize_text_field( wp_unslash( $_GET['ERROR_CODE'] ) ) : '';
-			$error_detail = isset( $_GET['ERROR_DTL'] ) ? sanitize_text_field( wp_unslash( $_GET['ERROR_DTL'] ) ) : '';
-			// phpcs:enable WordPress.Security.NonceVerification.Recommended
-
-			if ( $error || $error_code ) {
-				$order->update_status( 'failed', __( 'Payment failed at gateway.', 'paymentfor-gateway-for-woocommerce' ) );
-
-				$response_data = array( 'ERROR', $error, $error_code );
-				if ( ! empty( $error_detail ) ) {
-					$response_data[] = $error_detail;
-				}
-
-				$log_data = array(
-					'seq'          => '',
-					'response'     => $response_data,
-					'status'       => 'failed',
-					'payment_type' => 'card',
-					'log_type'     => 'redirect_failure',
-					'cvs_store'    => '',
-				);
-				Paymentfor_WC_Payment_Logger::add_log( $order_id, $url_sid, $log_data );
-
-				if ( $this->logging ) {
-					$log_message = 'Card Payment Error Return - Order ID: ' . $order_id . ', SID: ' . $url_sid;
-					if ( ! empty( $error ) ) {
-						$log_message .= ', ERROR: ' . $error;
-					}
-					if ( ! empty( $error_code ) ) {
-						$log_message .= ', ERROR_CODE: ' . $error_code;
-					}
-					if ( ! empty( $error_detail ) ) {
-						$log_message .= ', ERROR_DTL: ' . $error_detail;
-					}
-					Paymentfor_WC_Logger::add_log( $log_message );
-				}
-
-				wc_add_notice( __( 'Your credit card information is incorrect.', 'paymentfor-gateway-for-woocommerce' ), 'error' );
-				wp_redirect( wc_get_checkout_url() );
-				die();
-
-			} else {
-				if ( '1' === $this->card_kakutei ) {
-					$order->payment_complete();
-				} else {
-					$order->update_status( 'processing', __( 'Credit is completed.', 'paymentfor-gateway-for-woocommerce' ) );
-				}
-
-				if ( ! Paymentfor_WC_Payment_Logger::has_log( $order_id, $url_sid ) ) {
-					$log_data = array(
-						'seq'          => '',
-						'response'     => array( 'OK', $url_sid ),
-						'status'       => ( '1' === $this->card_kakutei ) ? 'capture' : 'authorize',
-						'payment_type' => 'card',
-						'log_type'     => 'redirect_success',
-						'cvs_store'    => '',
-					);
-					Paymentfor_WC_Payment_Logger::add_log( $order_id, $url_sid, $log_data );
-				}
-
-				if ( $this->logging ) {
-					$log_message  = 'Card Payment Success Return - Order ID: ' . $order_id . ', SID: ' . $url_sid;
-					$log_message .= ', Status: ' . ( ( '1' === $this->card_kakutei ) ? 'capture' : 'authorize' );
-					Paymentfor_WC_Logger::add_log( $log_message );
-				}
-
-				$order->update_meta_data( PAYMENTFOR_WC_METAKEY_SID, $url_sid );
-				$order->save();
-			}
 		}
 
 		if ( $this->card_user_id && is_user_logged_in() ) {

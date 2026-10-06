@@ -445,7 +445,13 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 			wp_safe_redirect( home_url() );
 			return;
 		}
-		$order->update_status( 'wc-processing' );
+
+		if ( $this->id !== $order->get_payment_method() ) {
+			wp_safe_redirect( home_url() );
+			return;
+		}
+
+		// The order status is updated only by the payment completion notification.
 
 		// Remove cart.
 		WC()->cart->empty_cart();
@@ -471,6 +477,10 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 
 		try {
 			global $wpdb;
+
+			if ( ! paymentfor_wc_is_notification_ip() ) {
+				throw new Exception( 'invalid_source' );
+			}
 
 			$seq     = filter_input( INPUT_POST, 'SEQ', FILTER_SANITIZE_NUMBER_INT );
 			$date    = filter_input( INPUT_POST, 'DATE', FILTER_SANITIZE_SPECIAL_CHARS );
@@ -512,8 +522,14 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 			if ( ! $order ) {
 				throw new Exception();
 			}
-			if ( 'processing' !== $order->get_status() ) {
-				throw new Exception();
+			if ( $this->id !== $order->get_payment_method() ) {
+				throw new Exception( 'invalid_method' );
+			}
+			if ( ! $order->has_status( array( 'pending', 'on-hold', 'failed' ) ) ) {
+				throw new Exception( 'invalid_status' );
+			}
+			if ( ! ctype_digit( (string) $kingaku ) || (int) round( (float) $order->get_total() ) !== (int) $kingaku ) {
+				throw new Exception( 'amount_mismatch' );
 			}
 
 			$response = array(
@@ -543,6 +559,8 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 				$log_data
 			);
 
+			$order->update_status( 'processing' );
+
 			$message = __( 'Credit is completed.', 'paymentfor-gateway-for-woocommerce' );
 			$order->add_order_note( $message );
 			$order->save();
@@ -551,6 +569,11 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 			$this->send_response_code();
 
 		} catch ( Exception $e ) {
+
+			if ( '' !== $e->getMessage() ) {
+				$order_id = ( isset( $order ) && $order ) ? $order->get_id() : 0;
+				Paymentfor_WC_Logger::add_log( 'PayPay notification rejected - Order ID: ' . absint( $order_id ) . ', Reason: ' . $e->getMessage(), 'warning' );
+			}
 
 			// Response code.
 			$this->send_response_code();

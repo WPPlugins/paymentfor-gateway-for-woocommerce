@@ -938,6 +938,10 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 		try {
 			global $wpdb;
 
+			if ( ! paymentfor_wc_is_notification_ip() ) {
+				throw new Exception( 'invalid_source' );
+			}
+
 			// phpcs:disable WordPress.Security.NonceVerification.Missing -- External payment gateway callback, nonce not applicable.
 			$seq     = filter_input( INPUT_POST, 'SEQ', FILTER_SANITIZE_NUMBER_INT );
 			$date    = filter_input( INPUT_POST, 'DATE', FILTER_SANITIZE_SPECIAL_CHARS );
@@ -973,6 +977,9 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 			$order = wc_get_order( $log->order_id );
 			if ( ! $order ) {
 				throw new Exception();
+			}
+			if ( $this->id !== $order->get_payment_method() ) {
+				throw new Exception( 'invalid_method' );
 			}
 			if ( 'on-hold' !== $order->get_status() ) {
 				throw new Exception();
@@ -1011,6 +1018,11 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 
 		} catch ( Exception $e ) {
 
+			if ( '' !== $e->getMessage() ) {
+				$order_id = ( isset( $order ) && $order ) ? $order->get_id() : 0;
+				Paymentfor_WC_Logger::add_log( 'CVS notification rejected - Order ID: ' . absint( $order_id ) . ', Reason: ' . $e->getMessage(), 'warning' );
+			}
+
 			// Response code.
 			$this->send_response_code();
 		}
@@ -1031,6 +1043,10 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 
 		try {
 			global $wpdb;
+
+			if ( ! paymentfor_wc_is_notification_ip() ) {
+				throw new Exception( 'invalid_source' );
+			}
 
 			// phpcs:disable WordPress.Security.NonceVerification.Missing -- External payment gateway callback, nonce not applicable.
 			$seq     = filter_input( INPUT_POST, 'SEQ', FILTER_SANITIZE_NUMBER_INT );
@@ -1053,6 +1069,10 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 			}
 			if ( 'cancel' === $last_log->status ) {
 				throw new Exception();
+			}
+			$order = wc_get_order( $last_log->order_id );
+			if ( ! $order || $this->id !== $order->get_payment_method() ) {
+				throw new Exception( 'invalid_method' );
 			}
 
 			$response = array(
@@ -1083,6 +1103,11 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 			$this->send_response_code();
 
 		} catch ( Exception $e ) {
+
+			if ( '' !== $e->getMessage() ) {
+				$order_id = ( isset( $order ) && $order ) ? $order->get_id() : 0;
+				Paymentfor_WC_Logger::add_log( 'CVS cancel notification rejected - Order ID: ' . absint( $order_id ) . ', Reason: ' . $e->getMessage(), 'warning' );
+			}
 
 			// Response code.
 			$this->send_response_code();
