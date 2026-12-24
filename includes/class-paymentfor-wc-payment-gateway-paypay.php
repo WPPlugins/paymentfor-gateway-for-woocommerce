@@ -308,6 +308,17 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 	}
 
 	/**
+	 * Validate the payment fields.
+	 *
+	 * @since 1.0.7
+	 * @return bool
+	 */
+	public function validate_fields() {
+
+		return paymentfor_wc_validate_billing_email();
+	}
+
+	/**
 	 * Process the payment and return the result.
 	 *
 	 * @param int  $order_id Order ID.
@@ -382,6 +393,7 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 			);
 			$order->update_meta_data( PAYMENTFOR_WC_METAKEY_SID, $params['SID'] );
 			$order->save();
+			paymentfor_wc_set_payment_session( $order_id );
 
 			return array(
 				'result'   => 'success',
@@ -453,10 +465,15 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 
 		// The order status is updated only by the payment completion notification.
 
-		// Remove cart.
-		WC()->cart->empty_cart();
+		if ( paymentfor_wc_is_order_customer( $order ) ) {
+			// Remove cart.
+			WC()->cart->empty_cart();
 
-		$return_url = $order->get_checkout_order_received_url();
+			$return_url = $order->get_checkout_order_received_url();
+		} else {
+			// The order key is not passed to anyone other than the customer.
+			$return_url = wc_get_endpoint_url( 'order-received', $order->get_id(), wc_get_checkout_url() );
+		}
 
 		// Return thank you page redirect.
 		wp_safe_redirect( $return_url );

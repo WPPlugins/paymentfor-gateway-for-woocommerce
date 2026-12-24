@@ -642,6 +642,15 @@ msgstr "現在、選択したコンビニはご利用できません。"
 msgid "Phone number is required for this payment method."
 msgstr "このお支払方法では電話番号が必須です。"
 
+msgid "The email address contains symbols that cannot be used. Only the symbols \"-\", \"_\", \".\" and \"@\" can be used."
+msgstr "メールアドレスに使用できない記号が含まれています。記号は「-」「_」「.」「@」のみ使用できます。"
+
+msgid "The billing email address contains symbols that cannot be used. Only the symbols \"-\", \"_\", \".\" and \"@\" can be used."
+msgstr "請求先メールアドレスに使用できない記号が含まれています。記号は「-」「_」「.」「@」のみ使用できます。"
+
+msgid "Change billing address"
+msgstr "請求先住所を変更する"
+
 msgid "Pay here"
 msgstr "支払いはこちら"
 

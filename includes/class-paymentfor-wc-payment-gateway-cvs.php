@@ -564,6 +564,17 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 	}
 
 	/**
+	 * Validate the payment fields.
+	 *
+	 * @since 1.0.7
+	 * @return bool
+	 */
+	public function validate_fields() {
+
+		return paymentfor_wc_validate_billing_email();
+	}
+
+	/**
 	 * Process the payment and return the result.
 	 *
 	 * @param int  $order_id Order ID.
@@ -814,13 +825,13 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 	/**
 	 * Adds a custom message to the order received (thank you) page.
 	 *
-	 * @param string   $message The default thank you message.
-	 * @param WC_Order $order   The order object.
+	 * @param string              $message The default thank you message.
+	 * @param WC_Order|false|null $order   The order object, or false or null if the order cannot be displayed.
 	 * @return string The modified thank you message.
 	 */
 	public function thankyou_order_received_text( $message, $order ) {
 
-		if ( ! $order->get_id() ) {
+		if ( ! $order instanceof WC_Order ) {
 			return $message;
 		}
 		$sid = $order->get_meta( PAYMENTFOR_WC_METAKEY_SID, true );

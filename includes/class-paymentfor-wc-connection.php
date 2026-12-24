@@ -63,6 +63,12 @@ class Paymentfor_WC_Connection {
 	const PAYMENTFOR_CARD_RETURN_WC_API = 'wc_paymentfor_card_return_hook';
 
 	/**
+	 * クレジット 決済画面への中継ページ.
+	 * ex home_url( '/?wc-api=' . PAYMENTFOR_CARD_REDIRECT_WC_API )
+	 */
+	const PAYMENTFOR_CARD_REDIRECT_WC_API = 'wc_paymentfor_card_redirect_hook';
+
+	/**
 	 * クレジット 決済完了通知 コールバックのパラメータ.
 	 * ex home_url( '/?wc-api=' . PAYMENTFOR_CARD_CALLBACK_WC_API )
 	 */

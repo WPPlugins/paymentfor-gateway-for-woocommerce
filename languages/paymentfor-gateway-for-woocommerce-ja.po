@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Paymentfor Gateway for WooCommerce\n"
 "POT-Creation-Date: 2025-09-30T09:00:00+00:00\n"
-"PO-Revision-Date: 2026-07-29 15:31+0900\n"
+"PO-Revision-Date: 2026-12-23 18:24+0900\n"
 "Last-Translator: Welcart Inc. <info@welcart.com>\n"
 "Language-Team: Japanese\n"
 "Language: ja\n"
@@ -12,7 +12,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Poedit 3.9\n"
+"X-Generator: Poedit 3.10\n"
 "X-Domain: paymentfor-wc\n"
 
 msgid "Paymentfor Gateway for WooCommerce enables credit card, convenience store, and PayPay payments in WooCommerce."
@@ -641,6 +641,15 @@ msgstr "現在、選択したコンビニはご利用できません。"
 
 msgid "Phone number is required for this payment method."
 msgstr "このお支払方法では電話番号が必須です。"
+
+msgid "The email address contains symbols that cannot be used. Only the symbols \"-\", \"_\", \".\" and \"@\" can be used."
+msgstr "メールアドレスに使用できない記号が含まれています。記号は「-」「_」「.」「@」のみ使用できます。"
+
+msgid "The billing email address contains symbols that cannot be used. Only the symbols \"-\", \"_\", \".\" and \"@\" can be used."
+msgstr "請求先メールアドレスに使用できない記号が含まれています。記号は「-」「_」「.」「@」のみ使用できます。"
+
+msgid "Change billing address"
+msgstr "請求先住所を変更する"
 
 msgid "Pay here"
 msgstr "支払いはこちら"

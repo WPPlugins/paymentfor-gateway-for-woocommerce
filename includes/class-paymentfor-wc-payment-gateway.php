@@ -132,8 +132,8 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 		add_filter( 'woocommerce_generate_paymentfor_card_notice_url_html', array( $this, 'generate_html_paymentfor_notice_url' ), 10, 4 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'payment_scripts' ) );
 		add_action( 'woocommerce_api_' . Paymentfor_WC_Connection::PAYMENTFOR_CARD_RETURN_WC_API, array( $this, 'handle_card_return' ) );
+		add_action( 'woocommerce_api_' . Paymentfor_WC_Connection::PAYMENTFOR_CARD_REDIRECT_WC_API, array( $this, 'handle_card_redirect' ) );
 		add_action( 'woocommerce_api_' . Paymentfor_WC_Connection::PAYMENTFOR_CARD_CALLBACK_WC_API, array( $this, 'response_hook_handler' ) );
-		add_action( 'woocommerce_thankyou_' . $this->id, array( $this, 'payment_redirect_return' ) );
 		// add_filter( 'woocommerce_order_needs_payment', array( $this, 'check_order_needs_payment' ), 10, 3 );
 		add_filter( 'woocommerce_payment_complete_order_status', array( $this, 'payment_complete_order_status' ), 10, 3 );
 		add_filter( 'woocommerce_my_account_my_orders_actions', array( $this, 'payment_complete_order_actions' ), 10, 2 );
@@ -634,6 +634,23 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 	}
 
 	/**
+	 * Validate the payment fields.
+	 *
+	 * @since 1.0.7
+	 * @return bool
+	 */
+	public function validate_fields() {
+
+		// EMV 3-D Secure payments with the saved card do not send the email address.
+		$select_card = isset( $_POST['paymentfor_select_card'] ) ? sanitize_text_field( wp_unslash( $_POST['paymentfor_select_card'] ) ) : 'new'; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified by WooCommerce checkout process
+		if ( $this->emv3ds && $this->card_user_id && is_user_logged_in() && 'saved' === $select_card && ! empty( get_user_meta( get_current_user_id(), '_paymentfor_card_user_id', true ) ) ) {
+			return true;
+		}
+
+		return paymentfor_wc_validate_billing_email();
+	}
+
+	/**
 	 * Process the payment and return the result.
 	 *
 	 * @param int  $order_id Order ID.
@@ -776,16 +793,24 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				$params['OKURL'] = $return_url;
 				$params['RT']    = $return_url;
 
+				// The card is regarded as registered only after the payment completion notification is verified.
+				if ( $this->card_user_id && is_user_logged_in() && ! $user_id_payment ) {
+					$order->update_meta_data( PAYMENTFOR_WC_METAKEY_CUSTOMER, get_current_user_id() );
+				} else {
+					$order->delete_meta_data( PAYMENTFOR_WC_METAKEY_CUSTOMER );
+				}
+				$order->save();
+				paymentfor_wc_set_payment_session( $order_id );
+
 				if ( $user_id_payment && isset( $params['IP_USER_ID'] ) && $this->emv3ds ) {
 					// 2回目以降のユーザーID決済 + EMV3-DS.
-					$send_url = Paymentfor_WC_Connection::PAYMENTFOR_CREDIT_USER_3DS_URL;
 					if ( $user_id_payment ) {
+						// PASS is not stored here. It is added when the redirect page is output.
 						$minimal_params = array(
 							'IP'         => $params['IP'],
-							'PASS'       => $params['PASS'],
 							'SID'        => $params['SID'],
 							'IP_USER_ID' => $params['IP_USER_ID'],
-							'N1'         => $params['N1'],
+							'N1'         => mb_convert_encoding( $params['N1'], 'UTF-8', 'SJIS-win' ), // The browser converts it back to Shift_JIS.
 							'K1'         => $params['K1'],
 							'FUKA'       => $params['FUKA'],
 							'KAKUTEI'    => $params['KAKUTEI'],
@@ -798,7 +823,19 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 						if ( isset( $params['INCOUNT'] ) ) {
 							$minimal_params['INCOUNT'] = $params['INCOUNT'];
 						}
-						$params = $minimal_params;
+
+						WC()->session->set( 'paymentfor_card_redirect_' . $order_id, $minimal_params );
+						if ( is_callable( array( WC()->session, 'save_data' ) ) ) {
+							WC()->session->save_data();
+						}
+
+						$redirect_url = str_replace( 'http://', 'https://', home_url( '/?wc-api=' . Paymentfor_WC_Connection::PAYMENTFOR_CARD_REDIRECT_WC_API . '&order_id=' . $order_id ) );
+
+						// Redirect to the page that posts to the payment page.
+						return array(
+							'result'   => 'success',
+							'redirect' => $redirect_url,
+						);
 					}
 				} else {
 					// 初回決済（リンク型 or トークン型 + EMV3-DS）.
@@ -842,6 +879,10 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 					// }
 					$message = __( 'Your credit card information is incorrect.', 'paymentfor-gateway-for-woocommerce' );
 					throw new Paymentfor_WC_Exception( wp_json_encode( $response ), $message );
+				}
+
+				if ( $this->card_user_id && is_user_logged_in() && ! $user_id_payment ) {
+					$this->save_card_user_id( get_current_user_id() );
 				}
 
 				if ( $order->get_total() > 0 ) {
@@ -952,6 +993,68 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 	}
 
 	/**
+	 * Output the page that posts the registered card payment to the payment page.
+	 *
+	 * @since 1.0.7
+	 * @return void
+	 */
+	public function handle_card_redirect() {
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Only the parameters in the session of the customer are used.
+		$order_id = isset( $_GET['order_id'] ) ? absint( $_GET['order_id'] ) : 0;
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		$session_key = 'paymentfor_card_redirect_' . $order_id;
+		$params      = WC()->session->get( $session_key );
+		$order       = wc_get_order( $order_id );
+
+		// The parameters can be used only once.
+		WC()->session->set( $session_key, null );
+
+		if ( empty( $params ) || ! $order || $this->id !== $order->get_payment_method() || ! $order->has_status( 'pending' ) ) {
+			wp_safe_redirect( wc_get_checkout_url() );
+			die();
+		}
+
+		$params['PASS'] = $this->ip_pass;
+
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=UTF-8' );
+		?>
+		<!DOCTYPE html>
+		<html><head><meta charset="UTF-8"><meta name="robots" content="noindex"><title></title></head><body>
+		<form id="redirect-form" method="POST" action="<?php echo esc_url( Paymentfor_WC_Connection::PAYMENTFOR_CREDIT_USER_3DS_URL ); ?>" accept-charset="Shift_JIS" style="display:none;">
+			<?php foreach ( $params as $key => $value ) : ?>
+				<input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $value ); ?>">
+			<?php endforeach; ?>
+		</form>
+		<script>document.getElementById('redirect-form').submit();</script>
+		</body></html>
+		<?php
+		die();
+	}
+
+	/**
+	 * Save the card user ID of the customer whose card has been registered.
+	 *
+	 * @since 1.0.7
+	 * @param int $customer_id Customer ID.
+	 * @return void
+	 */
+	private function save_card_user_id( $customer_id ) {
+
+		$customer_id = absint( $customer_id );
+		if ( ! $customer_id ) {
+			return;
+		}
+
+		$card_user_id = get_user_meta( $customer_id, '_paymentfor_card_user_id', true );
+		if ( empty( $card_user_id ) ) {
+			update_user_meta( $customer_id, '_paymentfor_card_user_id', $this->card_prefix . 'uid' . $customer_id );
+		}
+	}
+
+	/**
 	 * Handle card payment return from gateway.
 	 */
 	public function handle_card_return() {
@@ -979,8 +1082,8 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		if ( $error || $error_code ) {
-			// The return request can be forged, so only a pending order with its own SID is marked as failed.
-			if ( ! $order->has_status( 'pending' ) || ! paymentfor_wc_is_sid_for_order( $url_sid, $this->card_prefix, $order_id ) ) {
+			// The return request can be forged, so only a pending order with its own SID is marked as failed, and only by its customer.
+			if ( ! $order->has_status( 'pending' ) || ! paymentfor_wc_is_sid_for_order( $url_sid, $this->card_prefix, $order_id ) || ! paymentfor_wc_is_order_customer( $order ) ) {
 				$this->redirect_to_checkout_with_error( $order_id );
 			}
 
@@ -1026,14 +1129,6 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				Paymentfor_WC_Logger::add_log( $log_message );
 			}
 
-			if ( $this->card_user_id && is_user_logged_in() ) {
-				$customer_id  = get_current_user_id();
-				$card_user_id = get_user_meta( $customer_id, '_paymentfor_card_user_id', true );
-				if ( empty( $card_user_id ) ) {
-					update_user_meta( $customer_id, '_paymentfor_card_user_id', $this->card_prefix . 'uid' . $customer_id );
-				}
-			}
-
 			$is_subscription = function_exists( 'wcs_is_subscription' ) && wcs_is_subscription( $order_id );
 			if ( $is_subscription ) {
 				// For subscription payment method change, redirect back to the subscription page.
@@ -1041,10 +1136,16 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				$redirect_url = wc_get_endpoint_url( 'view-subscription', $order_id, wc_get_page_permalink( 'myaccount' ) );
 				wp_redirect( $redirect_url );
 			} else {
-				WC()->cart->empty_cart();
+				if ( paymentfor_wc_is_order_customer( $order ) ) {
+					WC()->cart->empty_cart();
+					$redirect_url = $order->get_checkout_order_received_url();
+				} else {
+					// The order key is not passed to anyone other than the customer.
+					$redirect_url = wc_get_endpoint_url( 'order-received', $order_id, wc_get_checkout_url() );
+				}
 
 				// Redirect to order received page.
-				wp_redirect( $order->get_checkout_order_received_url() );
+				wp_redirect( $redirect_url );
 			}
 			die();
 		}
@@ -1135,6 +1236,12 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				throw new Exception();
 			}
 
+			// An active subscription is rejected by the status check below, so the card for the changed payment method is saved here.
+			$is_subscription = function_exists( 'wcs_is_subscription' ) && wcs_is_subscription( $order );
+			if ( $is_subscription && paymentfor_wc_is_sid_for_order( $sid, $this->card_prefix, $order_id ) ) {
+				$this->save_card_user_id( $order->get_meta( PAYMENTFOR_WC_METAKEY_CUSTOMER, true ) );
+			}
+
 			if ( ! $order->has_status( array( 'pending', 'on-hold', 'failed' ) ) ) {
 				throw new Exception( 'invalid_status' );
 			}
@@ -1146,6 +1253,8 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 			if ( ! ctype_digit( (string) $kingaku ) || (int) round( (float) $order->get_total() ) !== (int) $kingaku ) {
 				throw new Exception( 'amount_mismatch' );
 			}
+
+			$this->save_card_user_id( $order->get_meta( PAYMENTFOR_WC_METAKEY_CUSTOMER, true ) );
 
 			$response = array(
 				'OK',
@@ -1206,31 +1315,6 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 		header( 'Content-Type: text/plain; charset=Shift_JIS' );
 		echo "0\r\n";
 		die();
-	}
-
-	/**
-	 * Output for the order received page.
-	 *
-	 * @param int $order_id Order ID.
-	 */
-	public function payment_redirect_return( $order_id ) {
-
-		if ( ! $order_id ) {
-			return;
-		}
-
-		$order = wc_get_order( $order_id );
-		if ( ! $order || PAYMENTFOR_WC_METHOD_CARD !== $order->get_payment_method() ) {
-			return;
-		}
-
-		if ( $this->card_user_id && is_user_logged_in() ) {
-			$customer_id  = get_current_user_id();
-			$card_user_id = get_user_meta( $customer_id, '_paymentfor_card_user_id', true );
-			if ( empty( $card_user_id ) ) {
-				update_user_meta( $customer_id, '_paymentfor_card_user_id', $this->card_prefix . 'uid' . $customer_id );
-			}
-		}
 	}
 
 	/**

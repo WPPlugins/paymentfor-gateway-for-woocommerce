@@ -16,6 +16,7 @@ const PAYMENTFOR_WC_SETTINGS_CARD    = 'woocommerce_' . PAYMENTFOR_WC_PREFIX_ID 
 const PAYMENTFOR_WC_SETTINGS_CVS     = 'woocommerce_' . PAYMENTFOR_WC_PREFIX_ID . '-cvs_settings';    // Settings: CVS.
 const PAYMENTFOR_WC_SETTINGS_PAYPAY  = 'woocommerce_' . PAYMENTFOR_WC_PREFIX_ID . '-paypay_settings'; // Settings: PayPay.
 const PAYMENTFOR_WC_METAKEY_SID      = '_' . PAYMENTFOR_WC_PREFIX_ID . '_SID';      // Order meta key: SID.
+const PAYMENTFOR_WC_METAKEY_CUSTOMER = '_' . PAYMENTFOR_WC_PREFIX_ID . '_customer'; // Order meta key: Customer ID whose card is registered by the payment.
 const PAYMENTFOR_WC_METAKEY_CVS_SHNO = '_' . PAYMENTFOR_WC_PREFIX_ID . '_CVS_SHNO'; // Order meta key: CVS payment number.
 const PAYMENTFOR_WC_METAKEY_CVS_FURL = '_' . PAYMENTFOR_WC_PREFIX_ID . '_CVS_FURL'; // Order meta key: CVS payment URL.
 const PAYMENTFOR_WC_MAX_SID_LENGTH   = 16; // Maximum length available for SID.
@@ -91,6 +92,90 @@ function paymentfor_wc_is_notification_ip() {
 	}
 
 	return false;
+}
+
+/**
+ * Store in the session that the customer has started the payment for the order.
+ *
+ * @since 1.0.7
+ * @param int $order_id Order ID.
+ * @return void
+ */
+function paymentfor_wc_set_payment_session( $order_id ) {
+
+	if ( ! WC()->session ) {
+		return;
+	}
+
+	// The session of a guest without the cookie is not saved, such as on the order pay page.
+	if ( is_callable( array( WC()->session, 'set_customer_session_cookie' ) ) && ! WC()->session->has_session() ) {
+		WC()->session->set_customer_session_cookie( true );
+	}
+
+	WC()->session->set( 'paymentfor_payment_' . absint( $order_id ), 1 );
+}
+
+/**
+ * Whether the current visitor is the customer of the order.
+ *
+ * @since 1.0.7
+ * @param WC_Order $order Order object.
+ * @return bool
+ */
+function paymentfor_wc_is_order_customer( $order ) {
+
+	// The customer who started the payment.
+	if ( WC()->session && WC()->session->get( 'paymentfor_payment_' . $order->get_id() ) ) {
+		return true;
+	}
+
+	// The logged-in customer who placed the order.
+	return is_user_logged_in() && get_current_user_id() === $order->get_customer_id();
+}
+
+/**
+ * Whether the email address contains symbols that Payment for does not accept.
+ * Only alphanumeric characters, "-", "_", "." and "@" are accepted.
+ *
+ * @since 1.0.7
+ * @param string $email Email address.
+ * @return bool
+ */
+function paymentfor_wc_has_invalid_email_symbol( $email ) {
+
+	return 1 === preg_match( '/[^A-Za-z0-9\-_.@]/', (string) $email );
+}
+
+/**
+ * Validate the billing email address before the payment is processed.
+ *
+ * @since 1.0.7
+ * @return bool
+ */
+function paymentfor_wc_validate_billing_email() {
+	global $wp;
+
+	$order = ! empty( $wp->query_vars['order-pay'] ) ? wc_get_order( absint( $wp->query_vars['order-pay'] ) ) : false;
+
+	// phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce checkout form handles nonce verification.
+	if ( $order ) {
+		// Order pay page.
+		$email = $order->get_billing_email();
+	} elseif ( isset( $_POST['billing_email'] ) ) {
+		// Classic checkout.
+		$email = sanitize_text_field( wp_unslash( $_POST['billing_email'] ) );
+	} else {
+		// Block checkout.
+		$email = WC()->customer ? WC()->customer->get_billing_email() : '';
+	}
+	// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+	if ( paymentfor_wc_has_invalid_email_symbol( $email ) ) {
+		wc_add_notice( __( 'The email address contains symbols that cannot be used. Only the symbols "-", "_", "." and "@" can be used.', 'paymentfor-gateway-for-woocommerce' ), 'error' );
+		return false;
+	}
+
+	return true;
 }
 
 /**

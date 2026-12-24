@@ -79,6 +79,7 @@ class Paymentfor_WC_MyAccount {
 		if ( is_user_logged_in() && $this->card_user_id ) {
 			add_filter( 'woocommerce_get_query_vars', array( $this, 'get_query_vars' ) );
 			add_filter( 'woocommerce_account_menu_items', array( $this, 'account_menu_items' ) );
+			add_filter( 'woocommerce_get_endpoint_url', array( $this, 'add_delete_nonce' ), 10, 2 );
 			add_filter( 'woocommerce_endpoint_edit-carduser-update_title', array( $this, 'get_endpoint_update_title' ) );
 			add_filter( 'woocommerce_endpoint_edit-carduser-delete_title', array( $this, 'get_endpoint_delete_title' ) );
 			add_action( 'woocommerce_account_edit-carduser-update_endpoint', array( $this, 'account_edit_update_endpoint' ) );
@@ -198,6 +199,22 @@ class Paymentfor_WC_MyAccount {
 	}
 
 	/**
+	 * Add a nonce to the card deletion URL.
+	 *
+	 * @since 1.0.7
+	 * @param  string $url      The endpoint URL.
+	 * @param  string $endpoint The endpoint slug.
+	 * @return string
+	 */
+	public function add_delete_nonce( $url, $endpoint ) {
+
+		if ( 'edit-carduser-delete' === $endpoint ) {
+			$url = add_query_arg( '_wpnonce', wp_create_nonce( 'paymentfor_delete_carduser' ), $url );
+		}
+		return $url;
+	}
+
+	/**
 	 * Title of "Edit card user page".
 	 *
 	 * @param  string $title The page title.
@@ -241,7 +258,13 @@ class Paymentfor_WC_MyAccount {
 				$customer     = get_user_by( 'id', absint( $customer_id ) );
 				$card_user_id = get_user_meta( $customer_id, '_paymentfor_card_user_id', true );
 				$sid          = $this->generate_sid( $customer_id );
-				$address      = '';
+				$email        = $this->get_customer_email( $customer );
+
+				// The page output has already started, so the error is displayed here without redirecting.
+				if ( paymentfor_wc_has_invalid_email_symbol( $email ) ) {
+					wc_print_notice( $this->get_invalid_email_message(), 'error' );
+					return;
+				}
 
 				$params               = array();
 				$params['IP']         = $this->ip_code;
@@ -262,19 +285,9 @@ class Paymentfor_WC_MyAccount {
 						$params['KANA1'] = paymentfor_wc_trim_by_sjis_bytes( $billing_yomigana_last_name, 20 );
 						$params['KANA2'] = paymentfor_wc_trim_by_sjis_bytes( $billing_yomigana_first_name, 20 );
 					}
-					$state   = $customer->billing_state;
-					$address = WC()->countries->get_states( $customer->billing_country )[ $state ] . $customer->billing_city . $customer->billing_address_1 . $customer->billing_address_2;
-					$address = paymentfor_wc_trim_by_sjis_bytes( $address, 100 );
 				}
-				$params['TEL'] = substr( str_replace( '-', '', $customer->billing_phone ), 0, 11 );
-				if ( $address ) {
-					$params['YUBIN1'] = substr( str_replace( '-', '', $customer->billing_postcode ), 0, 7 );
-					$params['ADR1']   = substr( $address, 0, 50 );
-					if ( strlen( $address ) > 50 ) {
-						$params['ADR2'] = substr( $address, 50, 50 );
-					}
-				}
-				$params['MAIL'] = $customer->user_email;
+				$params['TEL']  = substr( str_replace( '-', '', $customer->billing_phone ), 0, 11 );
+				$params['MAIL'] = $email;
 				if ( $this->emv3ds ) {
 					$params['BILL_ADDR_COUNTRY'] = paymentfor_wc_alpha_to_numeric( $customer->billing_country );
 					if ( 'JP' === $customer->billing_country ) {
@@ -366,6 +379,13 @@ class Paymentfor_WC_MyAccount {
 		try {
 			$card_user_id = get_user_meta( $customer_id, '_paymentfor_card_user_id', true );
 
+			// The endpoint can be opened directly, so check the same conditions as the menu before deleting.
+			$nonce = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '';
+			if ( ! wp_verify_nonce( $nonce, 'paymentfor_delete_carduser' ) || empty( $card_user_id ) || ! $this->is_deletable( $customer_id ) ) {
+				$message = __( 'Failed deleting card user.', 'paymentfor-gateway-for-woocommerce' );
+				throw new Paymentfor_WC_Exception( 'Invalid delete request', $message );
+			}
+
 			$params               = array();
 			$params['IP']         = $this->ip_code;
 			$params['PASS']       = $this->ip_pass;
@@ -416,7 +436,7 @@ class Paymentfor_WC_MyAccount {
 	 */
 	public function update_carduser() {
 
-		if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) && 'token' === $this->connection_type ) {
+		if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) || 'token' !== $this->connection_type ) {
 			return;
 		}
 
@@ -435,7 +455,11 @@ class Paymentfor_WC_MyAccount {
 			$customer     = get_user_by( 'id', absint( $customer_id ) );
 			$card_user_id = get_user_meta( $customer_id, '_paymentfor_card_user_id', true );
 			$sid          = $this->generate_sid( $customer_id );
-			$address      = '';
+			$email        = $this->get_customer_email( $customer );
+
+			if ( paymentfor_wc_has_invalid_email_symbol( $email ) ) {
+				throw new Paymentfor_WC_Exception( 'The billing email address contains invalid symbols.', $this->get_invalid_email_message() );
+			}
 
 			$params               = array();
 			$params['IP']         = $this->ip_code;
@@ -457,19 +481,9 @@ class Paymentfor_WC_MyAccount {
 					$params['KANA1'] = paymentfor_wc_mb_string_format_sjis( $billing_yomigana_last_name, 20 );
 					$params['KANA2'] = paymentfor_wc_mb_string_format_sjis( $billing_yomigana_first_name, 20 );
 				}
-				$state   = $customer->billing_state;
-				$address = WC()->countries->get_states( $customer->billing_country )[ $state ] . $customer->billing_city . $customer->billing_address_1 . $customer->billing_address_2;
-				$address = paymentfor_wc_mb_string_format_sjis( $address );
 			}
-			$params['TEL'] = substr( str_replace( '-', '', $customer->billing_phone ), 0, 11 );
-			if ( $address ) {
-				$params['YUBIN1'] = substr( str_replace( '-', '', $customer->billing_postcode ), 0, 7 );
-				$params['ADR1']   = substr( $address, 0, 50 );
-				if ( strlen( $address ) > 50 ) {
-					$params['ADR2'] = substr( $address, 50, 50 );
-				}
-			}
-			$params['MAIL'] = $customer->user_email;
+			$params['TEL']  = substr( str_replace( '-', '', $customer->billing_phone ), 0, 11 );
+			$params['MAIL'] = $email;
 			if ( $this->emv3ds ) {
 				$params['BILL_ADDR_COUNTRY'] = paymentfor_wc_alpha_to_numeric( $customer->billing_country );
 				if ( 'JP' === $customer->billing_country ) {
@@ -484,10 +498,11 @@ class Paymentfor_WC_MyAccount {
 				$calling_code_number   = str_replace( '+', '', $country_calling_code );
 				$params['TEL_COUNTRY'] = $calling_code_number;
 
-				$encode_params = array( 'NAME1', 'NAME2', 'KANA1', 'KANA2', 'ADR1', 'ADR2', 'BILL_ADDR_CITY', 'BILL_ADDR_LINE' );
-				foreach ( $encode_params as $key ) {
-					if ( isset( $params[ $key ] ) && ! empty( $params[ $key ] ) ) {
-						$params[ $key ] = urlencode( $params[ $key ] );
+				// The form is submitted with accept-charset="Shift_JIS", so the values are output in UTF-8.
+				$sjis_params = array( 'NAME1', 'NAME2', 'KANA1', 'KANA2', 'BILL_ADDR_CITY', 'BILL_ADDR_LINE' );
+				foreach ( $sjis_params as $key ) {
+					if ( ! empty( $params[ $key ] ) ) {
+						$params[ $key ] = mb_convert_encoding( $params[ $key ], 'UTF-8', 'SJIS' );
 					}
 				}
 				$send_url = Paymentfor_WC_Connection::PAYMENTFOR_CREDIT_URL;
@@ -532,6 +547,31 @@ class Paymentfor_WC_MyAccount {
 		}
 		$deletable = apply_filters( 'paymentfor_wc_deletable_carduser', $deletable, $customer_id );
 		return $deletable;
+	}
+
+	/**
+	 * Get the billing email address, or the account email address if it is not set.
+	 *
+	 * @since 1.0.7
+	 * @param  WP_User $customer The WP user.
+	 * @return string
+	 */
+	private function get_customer_email( $customer ) {
+
+		return ! empty( $customer->billing_email ) ? $customer->billing_email : $customer->user_email;
+	}
+
+	/**
+	 * Error message for invalid symbols in the email address, with a link to edit the billing address.
+	 *
+	 * @since 1.0.7
+	 * @return string
+	 */
+	private function get_invalid_email_message() {
+
+		$url = wc_get_endpoint_url( 'edit-address', 'billing', wc_get_page_permalink( 'myaccount' ) );
+
+		return esc_html__( 'The billing email address contains symbols that cannot be used. Only the symbols "-", "_", "." and "@" can be used.', 'paymentfor-gateway-for-woocommerce' ) . ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Change billing address', 'paymentfor-gateway-for-woocommerce' ) . '</a>';
 	}
 
 	/**

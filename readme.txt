@@ -2,9 +2,9 @@
 Contributors: welcart, paymentfor
 Tags: credit card, payment gateway, woocommerce, convenience store, paypay
 Requires at least: 5.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.6
+Stable tag: 1.0.7
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,7 +22,7 @@ Supported payment methods include credit card payments (non-pass-through token-b
 * WordPress 5.6 or newer.
 * PHP 7.4 or newer.
 * WooCommerce 3.0 or newer.
-* WooCommerce Subscriptions tested up to 9.2 (for subscription payments).
+* WooCommerce Subscriptions tested up to 9.5 (for subscription payments).
 * SSL certificate required (SHA2 algorithm, TLS 1.2 only).
 * Merchant account with Payment for, Inc.
 
@@ -96,6 +96,10 @@ Verify you have registered the "Payment Completion Notification URL" with Paymen
 
 Only Japanese Yen (JPY). This plugin is available for Japan-based merchants only.
 
+= Where do I report security bugs found in this plugin? =
+
+Please report security vulnerabilities found in the Paymentfor Gateway for WooCommerce plugin to security@welcart.com. Please do not post them on the public forum.
+
 
 == Important Notes ==
 
@@ -132,6 +136,7 @@ Please refer to Payment for, Inc.'s privacy policy and terms of service for deta
 
 For more information about Payment for, Inc.'s services and data handling practices, please visit their website or contact their support team.
 
+
 == Support ==
 
 For technical support, contact Welcart Inc. at https://www.welcart.com/
@@ -139,6 +144,17 @@ For merchant account questions, contact Payment for, Inc. at https://www.payment
 
 
 == Changelog ==
+
+= 1.0.7 =
+-----------
+24 Dec 2026
+* Security - Fixed an issue where the IP Password was included in the URL when paying with a saved card using EMV 3-D Secure.
+* Security - Fixed an issue where the order received page could be displayed to someone other than the customer when returning from the payment screen.
+* Security - Fixed an issue where an order could be marked as failed by someone other than the customer when returning from the payment screen with an error.
+* Security - Fixed an issue where a registered card could be deleted from My Account just by opening the deletion URL.
+* Fix - Fixed a bug where card information could not be updated from My Account when using the token-based connection.
+* Fix - Fixed a bug where the card payment error message disappeared immediately on the block checkout.
+* Update - Added an error message that is displayed when the email address contains symbols that cannot be used.
 
 = 1.0.6 =
 -----------
