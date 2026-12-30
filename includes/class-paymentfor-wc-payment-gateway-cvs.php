@@ -689,6 +689,7 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 
 			if ( $order->get_total() > 0 ) {
 				do_action( 'paymentfor_wc_cvs_process_payment', $response, $order, $store );
+				$order->update_meta_data( PAYMENTFOR_WC_METAKEY_CVS_KINGAKU, (string) (int) round( (float) $params['K1'] ) );
 				$this->process_response( $response, $order, $store );
 
 			} else {
@@ -954,13 +955,13 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 			}
 
 			// phpcs:disable WordPress.Security.NonceVerification.Missing -- External payment gateway callback, nonce not applicable.
-			$seq     = filter_input( INPUT_POST, 'SEQ', FILTER_SANITIZE_NUMBER_INT );
-			$date    = filter_input( INPUT_POST, 'DATE', FILTER_SANITIZE_SPECIAL_CHARS );
-			$time    = filter_input( INPUT_POST, 'TIME', FILTER_SANITIZE_SPECIAL_CHARS );
-			$ip      = filter_input( INPUT_POST, 'IP', FILTER_SANITIZE_SPECIAL_CHARS );
-			$sid     = filter_input( INPUT_POST, 'SID', FILTER_SANITIZE_SPECIAL_CHARS );
-			$kingaku = filter_input( INPUT_POST, 'KINGAKU', FILTER_SANITIZE_SPECIAL_CHARS );
-			$fuka    = filter_input( INPUT_POST, 'FUKA', FILTER_SANITIZE_SPECIAL_CHARS );
+			$seq     = paymentfor_wc_get_notification_param( 'SEQ', FILTER_SANITIZE_NUMBER_INT );
+			$date    = paymentfor_wc_get_notification_param( 'DATE' );
+			$time    = paymentfor_wc_get_notification_param( 'TIME' );
+			$ip      = paymentfor_wc_get_notification_param( 'IP' );
+			$sid     = paymentfor_wc_get_notification_param( 'SID' );
+			$kingaku = paymentfor_wc_get_notification_param( 'KINGAKU' );
+			$fuka    = paymentfor_wc_get_notification_param( 'FUKA' );
 			// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query is required for custom table
@@ -992,8 +993,19 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 			if ( $this->id !== $order->get_payment_method() ) {
 				throw new Exception( 'invalid_method' );
 			}
+			// The IP code is returned only when the notification is set up to include it.
+			if ( $ip && 0 !== strcasecmp( $ip, $this->ip_code ) ) {
+				throw new Exception( 'ip_code_mismatch' );
+			}
 			if ( 'on-hold' !== $order->get_status() ) {
 				throw new Exception();
+			}
+			// The amount is compared with the one sent with the application, since the order total may be changed afterwards.
+			$applied_amount = $order->get_meta( PAYMENTFOR_WC_METAKEY_CVS_KINGAKU, true );
+			if ( '' !== $applied_amount && $order->get_meta( PAYMENTFOR_WC_METAKEY_SID, true ) === $sid ) {
+				if ( ! ctype_digit( (string) $kingaku ) || (int) $applied_amount !== (int) $kingaku ) {
+					throw new Exception( 'amount_mismatch' );
+				}
 			}
 
 			$response = array(
@@ -1015,11 +1027,10 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 				'log_type'     => '',
 				'cvs_store'    => $log->cvs_store,
 			);
-			Paymentfor_WC_Payment_Logger::add_log(
-				$log->order_id,
-				$sid,
-				$log_data
-			);
+			if ( ! Paymentfor_WC_Payment_Logger::add_log_once( $log->order_id, $sid, $log_data, $seq ) ) {
+				// Already processed by the same notification.
+				throw new Exception();
+			}
 
 			$order->add_order_note( __( 'Payment is completed.', 'paymentfor-gateway-for-woocommerce' ) );
 			$order->update_status( 'wc-processing' );
@@ -1060,12 +1071,12 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 			}
 
 			// phpcs:disable WordPress.Security.NonceVerification.Missing -- External payment gateway callback, nonce not applicable.
-			$seq     = filter_input( INPUT_POST, 'SEQ', FILTER_SANITIZE_NUMBER_INT );
-			$date    = filter_input( INPUT_POST, 'DATE', FILTER_SANITIZE_SPECIAL_CHARS );
-			$ip      = filter_input( INPUT_POST, 'IP', FILTER_SANITIZE_SPECIAL_CHARS );
-			$sid     = filter_input( INPUT_POST, 'SID', FILTER_SANITIZE_SPECIAL_CHARS );
-			$kingaku = filter_input( INPUT_POST, 'KINGAKU', FILTER_SANITIZE_SPECIAL_CHARS );
-			$fuka    = filter_input( INPUT_POST, 'FUKA', FILTER_SANITIZE_SPECIAL_CHARS );
+			$seq     = paymentfor_wc_get_notification_param( 'SEQ', FILTER_SANITIZE_NUMBER_INT );
+			$date    = paymentfor_wc_get_notification_param( 'DATE' );
+			$ip      = paymentfor_wc_get_notification_param( 'IP' );
+			$sid     = paymentfor_wc_get_notification_param( 'SID' );
+			$kingaku = paymentfor_wc_get_notification_param( 'KINGAKU' );
+			$fuka    = paymentfor_wc_get_notification_param( 'FUKA' );
 			// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query is required for custom table
@@ -1084,6 +1095,10 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 			$order = wc_get_order( $last_log->order_id );
 			if ( ! $order || $this->id !== $order->get_payment_method() ) {
 				throw new Exception( 'invalid_method' );
+			}
+			// The IP code is returned only when the notification is set up to include it.
+			if ( $ip && 0 !== strcasecmp( $ip, $this->ip_code ) ) {
+				throw new Exception( 'ip_code_mismatch' );
 			}
 
 			$response = array(
@@ -1109,6 +1124,15 @@ class WC_Gateway_Paymentfor_WC_CVS extends WC_Payment_Gateway {
 				$sid,
 				$log_data
 			);
+
+			if ( 'completed' === $last_log->status ) {
+				$message = __( 'Payment has been cancelled', 'paymentfor-gateway-for-woocommerce' );
+				if ( $order->has_status( 'processing' ) ) {
+					$order->update_status( 'on-hold', $message );
+				} else {
+					$order->add_order_note( $message );
+				}
+			}
 
 			// Response code.
 			$this->send_response_code();

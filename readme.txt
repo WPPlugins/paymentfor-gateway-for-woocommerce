@@ -4,7 +4,7 @@ Tags: credit card, payment gateway, woocommerce, convenience store, paypay
 Requires at least: 5.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,7 +21,7 @@ Supported payment methods include credit card payments (non-pass-through token-b
 
 * WordPress 5.6 or newer.
 * PHP 7.4 or newer.
-* WooCommerce 3.0 or newer.
+* WooCommerce 3.6 or newer.
 * WooCommerce Subscriptions tested up to 9.5 (for subscription payments).
 * SSL certificate required (SHA2 algorithm, TLS 1.2 only).
 * Merchant account with Payment for, Inc.
@@ -42,17 +42,10 @@ Automatic installation is the easiest option. Log in to your WordPress dashboard
 5. Go to Installed Plugins and click Activate
 
 
-== Build Process ==
+== Source Code ==
 
-This plugin includes minified JavaScript files in the `build/` directory for the block-based checkout functionality. These files are generated using @wordpress/scripts and webpack.
-
-The source files for the block checkout are developed using React and modern JavaScript, then compiled into the production-ready files you see in the `build/` directory.
-
-**Build dependencies:**
-- Node.js and npm
-- @wordpress/scripts package
-
-If you need to rebuild the JavaScript files from source, you would need to set up a Node.js development environment with @wordpress/scripts. However, for normal plugin use, this is not necessary as the compiled files are included.
+The compressed file `build/index.js` is generated from the source files in `src/`, which are included in this plugin.
+To build it, run `npm ci` and `npm run build` in the plugin folder (Node.js is required).
 
 
 == Setup ==
@@ -134,8 +127,6 @@ This plugin connects to Payment for, Inc.'s secure payment processing servers. S
 
 Please refer to Payment for, Inc.'s privacy policy and terms of service for details on how they handle your data.
 
-For more information about Payment for, Inc.'s services and data handling practices, please visit their website or contact their support team.
-
 
 == Support ==
 
@@ -144,6 +135,22 @@ For merchant account questions, contact Payment for, Inc. at https://www.payment
 
 
 == Changelog ==
+
+= 1.0.8 =
+-----------
+30 Dec 2026
+* Security - Strengthened the verification of payment results for credit card, convenience store, and PayPay payments.
+* Security - Improved the handling of saved cards and the permission check for payment operations, and reduced the card information kept in the payment records.
+* Update - When a convenience store payment is cancelled after it has been received, the order now returns from "Processing" to "On hold" and an order note is added.
+* Update - The plugin settings are now removed when the plugin is deleted. Payment records are kept.
+* Update - The minimum WooCommerce version is now 3.6.
+* Fix - Fixed a bug where stock could be reduced and order emails sent twice when notifications arrived at the same time.
+* Fix - Fixed a bug where a paid order could remain or become "Failed" depending on the timing of the payment result.
+* Fix - Fixed a bug where orders could not be paid by credit card on the "Pay for order" page with the token-based connection.
+* Fix - Fixed a bug where the order received page was displayed and the cart was emptied after a PayPay payment failed.
+* Fix - Fixed a bug where a refund could fail after the payment processing setting was changed.
+* Fix - Fixed a bug where payment records of another order could be deleted when an item was removed from an order.
+* Fix - Fixed an error that occurred when an order was refunded on WooCommerce 8.3 or earlier.
 
 = 1.0.7 =
 -----------
@@ -163,33 +170,10 @@ For merchant account questions, contact Payment for, Inc. at https://www.payment
 * Security - Applied the same verification to the card thank-you page, PayPay payments, and convenience store payment notifications, so that order statuses are no longer changed by unverified requests.
 * Fix - Fixed a bug where the "Paymentfor" meta box was not displayed on the order edit screen when HPOS was enabled.
 
-= 1.0.5 =
------------
-3 Sep 2026
-* Fix - Fixed a bug where CVS online payment showed a "phone number is required" error when "Use same address for billing" was checked on the block checkout.
+For earlier versions, see the release notes on the [product page](https://www.collne.com/download/paymentfor-gateway-for-woocommerce/).
 
-= 1.0.4 =
------------
-31 Jul 2026
-* Update - Changed the convenience store names.
 
-= 1.0.3 =
------------
-1 Apr 2026
-* Fix - Fixed a bug where a payment completion email was sent upon purchase in CVS online payment.
+== Upgrade Notice ==
 
-= 1.0.2 =
------------
-19 Mar 2026
-* Fix - Fixed a bug where the payment request failed when a product name exceeded the character limit.
-
-= 1.0.1 =
------------
-22 Jan 2026
-* Update - Fixed Japanese translation files.
-* Update - Added support for changing subscription payment methods.
-
-= 1.0.0 =
------------
-15 Jan 2026
-* Initial release
+= 1.0.8 =
+Includes security fixes. Please update as soon as possible.

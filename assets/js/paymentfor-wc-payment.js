@@ -8,6 +8,9 @@ jQuery(function($) {
 
 			if ( $('form.checkout').length ) {
 				this.form = $('form.checkout');
+			} else if ( $('form#order_review').length ) {
+				// Order pay page.
+				this.form = $('form#order_review');
 			}
 
 			$(document.body).on('change', 'input[name="paymentfor_select_card"]', function() {
@@ -33,11 +36,13 @@ jQuery(function($) {
 					if ( paymentfor_params.is_user_logged_in && paymentfor_params.card_user_id && paymentfor_params.is_card_user ) {
 						var select_card = paymentfor.getSelectCardOption();
 						if ( select_card == 'saved' ) {
-							$('<input>', {
-								type: 'hidden',
-								name: 'woocommerce_checkout_place_order',
-								value: ''
-							}).appendTo(this.form);
+							if ( $(this.form).is('form.checkout') ) {
+								$('<input>', {
+									type: 'hidden',
+									name: 'woocommerce_checkout_place_order',
+									value: ''
+								}).appendTo(this.form);
+							}
 							this.form.submit();
 							return false;
 						} else {
@@ -197,6 +202,11 @@ var metapspaymentResponseHandler = function( status, response ) {
 		console.log(response.error);
 	} else {
 		document.getElementById('paymentfor_token_id').value = response.id;
+	}
+	if ( !document.checkout ) {
+		// Order pay page.
+		document.getElementById('order_review').submit();
+		return;
 	}
 	var place_order = document.createElement('input');
 	place_order.value = '';

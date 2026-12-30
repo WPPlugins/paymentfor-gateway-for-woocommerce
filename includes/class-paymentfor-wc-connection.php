@@ -57,6 +57,16 @@ class Paymentfor_WC_Connection {
 	const PAYMENTFOR_CREDIT_CANCELLATION_URL = 'https://www.paydesign.jp/settle/Fixation/cantorip.dll';
 
 	/**
+	 * Credit card: authorization status inquiry.
+	 */
+	const PAYMENTFOR_CREDIT_AUTH_CHECK_URL = 'https://www.paydesign.jp/settle/inquiry/reskaricr.dll';
+
+	/**
+	 * Credit card: capture status inquiry.
+	 */
+	const PAYMENTFOR_CREDIT_CAPTURE_CHECK_URL = 'https://www.paydesign.jp/settle/inquiry/result3.dll';
+
+	/**
 	 * クレジット 画面リターンURL.
 	 * ex home_url( '/?wc-api=' . PAYMENTFOR_CARD_RETURN_WC_API )
 	 */

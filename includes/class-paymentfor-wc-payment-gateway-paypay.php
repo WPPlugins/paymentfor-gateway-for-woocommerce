@@ -349,7 +349,8 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 			$params['K1']    = $order->get_total(); // 金額1 6以内 半角数字.
 			$params['STORE'] = '42'; // 決済方法 2以内 半角数字 PayPayは42.
 			$params['OKURL'] = $return_url_success; // 完了URL.
-			$params['RT']    = $return_url_failure; // 戻りURL.
+			// The URL is encoded to keep "res" in it. The maximum length is 100.
+			$params['RT']    = ( strlen( $return_url_failure ) > 100 ) ? $return_url_failure : rawurlencode( $return_url_failure ); // 戻りURL.
 			$params['NAME1'] = urlencode( paymentfor_wc_mb_string_format_sjis( $order->get_billing_last_name(), 20 ) ); // 購入者漢字氏名(姓） 20以内 漢字可(SJIS).
 			$params['NAME2'] = urlencode( paymentfor_wc_mb_string_format_sjis( $order->get_billing_first_name(), 20 ) ); // 購入者漢字氏名(名) 20以内 漢字可(SJIS).
 			$params['FUKA']  = $order_id;
@@ -465,6 +466,13 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 
 		// The order status is updated only by the payment completion notification.
 
+		if ( 'failure' === filter_input( INPUT_GET, 'res', FILTER_SANITIZE_SPECIAL_CHARS ) && $order->needs_payment() && paymentfor_wc_is_order_customer( $order ) ) {
+			// The cart is kept so that the customer can retry the payment.
+			wc_add_notice( __( 'Payment processing failed. Please retry.', 'paymentfor-gateway-for-woocommerce' ), 'error' );
+			wp_safe_redirect( paymentfor_wc_get_payment_page_url( $order ) );
+			return;
+		}
+
 		if ( paymentfor_wc_is_order_customer( $order ) ) {
 			// Remove cart.
 			WC()->cart->empty_cart();
@@ -499,15 +507,14 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 				throw new Exception( 'invalid_source' );
 			}
 
-			$seq     = filter_input( INPUT_POST, 'SEQ', FILTER_SANITIZE_NUMBER_INT );
-			$date    = filter_input( INPUT_POST, 'DATE', FILTER_SANITIZE_SPECIAL_CHARS );
-			$time    = filter_input( INPUT_POST, 'TIME', FILTER_SANITIZE_SPECIAL_CHARS );
-			$ip      = filter_input( INPUT_POST, 'IP', FILTER_SANITIZE_SPECIAL_CHARS );
-			$sid     = filter_input( INPUT_POST, 'SID', FILTER_SANITIZE_SPECIAL_CHARS );
-			$kingaku = filter_input( INPUT_POST, 'KINGAKU', FILTER_SANITIZE_SPECIAL_CHARS );
-			$cvs     = filter_input( INPUT_POST, 'CVS', FILTER_SANITIZE_SPECIAL_CHARS );
-			$scode   = filter_input( INPUT_POST, 'SCODE', FILTER_SANITIZE_SPECIAL_CHARS );
-			$fuka    = filter_input( INPUT_POST, 'FUKA', FILTER_SANITIZE_SPECIAL_CHARS );
+			$seq     = paymentfor_wc_get_notification_param( 'SEQ', FILTER_SANITIZE_NUMBER_INT );
+			$date    = paymentfor_wc_get_notification_param( 'DATE' );
+			$time    = paymentfor_wc_get_notification_param( 'TIME' );
+			$ip      = paymentfor_wc_get_notification_param( 'IP' );
+			$sid     = paymentfor_wc_get_notification_param( 'SID' );
+			$kingaku = paymentfor_wc_get_notification_param( 'KINGAKU' );
+			$cvs     = paymentfor_wc_get_notification_param( 'CVS' );
+			$fuka    = paymentfor_wc_get_notification_param( 'FUKA' );
 
 			if ( 'paypay' !== $cvs ) {
 				throw new Exception();
@@ -542,6 +549,10 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 			if ( $this->id !== $order->get_payment_method() ) {
 				throw new Exception( 'invalid_method' );
 			}
+			// The IP code is returned only when the notification is set up to include it.
+			if ( $ip && 0 !== strcasecmp( $ip, $this->ip_code ) ) {
+				throw new Exception( 'ip_code_mismatch' );
+			}
 			if ( ! $order->has_status( array( 'pending', 'on-hold', 'failed' ) ) ) {
 				throw new Exception( 'invalid_status' );
 			}
@@ -558,7 +569,7 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 				$sid,
 				$kingaku,
 				$cvs,
-				$scode,
+				'', // SCODE is not stored.
 				$fuka,
 			);
 
@@ -570,11 +581,10 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 				'log_type'     => '',
 				'cvs_store'    => '',
 			);
-			Paymentfor_WC_Payment_Logger::add_log(
-				$log->order_id,
-				$sid,
-				$log_data
-			);
+			if ( ! Paymentfor_WC_Payment_Logger::add_log_once( $log->order_id, $sid, $log_data, $seq ) ) {
+				// Already processed by the same notification.
+				throw new Exception();
+			}
 
 			$order->update_status( 'processing' );
 
@@ -621,7 +631,7 @@ class WC_Gateway_Paymentfor_WC_PayPay extends WC_Payment_Gateway {
 	 * @return void
 	 * @throws Exception When payment cancellation fails.
 	 */
-	public function order_status_refunded( $order_id, $order, $status_transition ) {
+	public function order_status_refunded( $order_id, $order, $status_transition = array() ) {
 
 		if ( $order->get_payment_method() !== $this->id ) {
 			return;

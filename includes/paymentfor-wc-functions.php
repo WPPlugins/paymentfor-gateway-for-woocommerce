@@ -17,10 +17,13 @@ const PAYMENTFOR_WC_SETTINGS_CVS     = 'woocommerce_' . PAYMENTFOR_WC_PREFIX_ID 
 const PAYMENTFOR_WC_SETTINGS_PAYPAY  = 'woocommerce_' . PAYMENTFOR_WC_PREFIX_ID . '-paypay_settings'; // Settings: PayPay.
 const PAYMENTFOR_WC_METAKEY_SID      = '_' . PAYMENTFOR_WC_PREFIX_ID . '_SID';      // Order meta key: SID.
 const PAYMENTFOR_WC_METAKEY_CUSTOMER = '_' . PAYMENTFOR_WC_PREFIX_ID . '_customer'; // Order meta key: Customer ID whose card is registered by the payment.
+const PAYMENTFOR_WC_METAKEY_USER_ID  = '_' . PAYMENTFOR_WC_PREFIX_ID . '_IP_USER_ID'; // Order meta key: IP_USER_ID sent with the payment request.
 const PAYMENTFOR_WC_METAKEY_CVS_SHNO = '_' . PAYMENTFOR_WC_PREFIX_ID . '_CVS_SHNO'; // Order meta key: CVS payment number.
 const PAYMENTFOR_WC_METAKEY_CVS_FURL = '_' . PAYMENTFOR_WC_PREFIX_ID . '_CVS_FURL'; // Order meta key: CVS payment URL.
 const PAYMENTFOR_WC_MAX_SID_LENGTH   = 16; // Maximum length available for SID.
 const PAYMENTFOR_WC_TIMESTAMP_LENGTH = 6;  // Length of timestamp suffix in SID.
+
+const PAYMENTFOR_WC_METAKEY_CVS_KINGAKU = '_' . PAYMENTFOR_WC_PREFIX_ID . '_CVS_KINGAKU'; // Order meta key: Amount of the CVS payment application.
 
 const PAYMENTFOR_WC_NOTIFICATION_IP_RANGES = array( '27.110.52.0/27' ); // Source IP ranges of Payment for notifications.
 
@@ -95,6 +98,22 @@ function paymentfor_wc_is_notification_ip() {
 }
 
 /**
+ * Get a parameter of the notification from Payment for.
+ *
+ * @since 1.0.8
+ * @param string $key    Parameter name.
+ * @param int    $filter Filter ID.
+ * @return mixed Null if the parameter is not set.
+ */
+function paymentfor_wc_get_notification_param( $key, $filter = FILTER_SANITIZE_SPECIAL_CHARS ) {
+
+	// The notification is sent by either POST or GET.
+	$value = filter_input( INPUT_POST, $key, $filter );
+
+	return ( null === $value ) ? filter_input( INPUT_GET, $key, $filter ) : $value;
+}
+
+/**
  * Store in the session that the customer has started the payment for the order.
  *
  * @since 1.0.7
@@ -102,6 +121,7 @@ function paymentfor_wc_is_notification_ip() {
  * @return void
  */
 function paymentfor_wc_set_payment_session( $order_id ) {
+	global $wp;
 
 	if ( ! WC()->session ) {
 		return;
@@ -112,7 +132,25 @@ function paymentfor_wc_set_payment_session( $order_id ) {
 		WC()->session->set_customer_session_cookie( true );
 	}
 
-	WC()->session->set( 'paymentfor_payment_' . absint( $order_id ), 1 );
+	// The page where the payment was started is also stored, to return to it when the payment fails.
+	WC()->session->set( 'paymentfor_payment_' . absint( $order_id ), empty( $wp->query_vars['order-pay'] ) ? 1 : 'order-pay' );
+}
+
+/**
+ * Get the URL of the page to retry the payment.
+ *
+ * @since 1.0.8
+ * @param WC_Order $order Order object.
+ * @return string Order pay page if the current visitor started the payment there, checkout page otherwise.
+ */
+function paymentfor_wc_get_payment_page_url( $order ) {
+
+	$started = WC()->session ? WC()->session->get( 'paymentfor_payment_' . $order->get_id() ) : '';
+	if ( 'order-pay' === $started && $order->needs_payment() ) {
+		return $order->get_checkout_payment_url();
+	}
+
+	return wc_get_checkout_url();
 }
 
 /**

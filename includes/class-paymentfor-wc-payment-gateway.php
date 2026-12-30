@@ -710,7 +710,7 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 					$params['PASS']       = $this->ip_pass;
 					$params['IP_USER_ID'] = $card_user_id;
 				} else {
-					$params['IP_USER_ID'] = ( ! empty( $card_user_id ) ) ? $card_user_id : $this->card_prefix . 'uid' . get_current_user_id();
+					$params['IP_USER_ID'] = ( ! empty( $card_user_id ) ) ? $card_user_id : $this->get_new_card_user_id( get_current_user_id() );
 				}
 			}
 			$params['NAME1'] = paymentfor_wc_mb_string_format_sjis( $order->get_billing_last_name(), 20 );
@@ -799,6 +799,7 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				} else {
 					$order->delete_meta_data( PAYMENTFOR_WC_METAKEY_CUSTOMER );
 				}
+				$order->update_meta_data( PAYMENTFOR_WC_METAKEY_USER_ID, isset( $params['IP_USER_ID'] ) ? $params['IP_USER_ID'] : '' );
 				$order->save();
 				paymentfor_wc_set_payment_session( $order_id );
 
@@ -864,14 +865,23 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 					$send_url = Paymentfor_WC_Connection::PAYMENTFOR_CREDIT_TOKEN_URL;
 				}
 
-				$p4conn   = new Paymentfor_WC_Connection();
-				$response = $p4conn->connection( $params, $send_url );
+				$is_notified = false;
+				try {
+					$p4conn   = new Paymentfor_WC_Connection();
+					$response = $p4conn->connection( $params, $send_url );
 
-				if ( ! is_array( $response ) || empty( $response[0] ) ) {
-					$message = __( 'Payment processing failed. Please retry.', 'paymentfor-gateway-for-woocommerce' );
-					throw new Paymentfor_WC_Exception( wp_json_encode( $response ), $message );
+					if ( ! is_array( $response ) || empty( $response[0] ) ) {
+						$message = __( 'Payment processing failed. Please retry.', 'paymentfor-gateway-for-woocommerce' );
+						throw new Paymentfor_WC_Exception( wp_json_encode( $response ), $message );
+					}
+				} catch ( Paymentfor_WC_Exception $e ) {
+					// The payment may have been completed by the notification even if the response is not received.
+					$is_notified = Paymentfor_WC_Payment_Logger::has_log( $order_id, $sid );
+					if ( ! $is_notified ) {
+						throw $e;
+					}
 				}
-				if ( 'OK' !== $response[0] ) {
+				if ( ! $is_notified && 'OK' !== $response[0] ) {
 					// if ( isset( $response[2] ) && ! empty( $response[2] ) ) {
 					// 	$message = $response[2];
 					// } else {
@@ -882,19 +892,22 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				}
 
 				if ( $this->card_user_id && is_user_logged_in() && ! $user_id_payment ) {
-					$this->save_card_user_id( get_current_user_id() );
+					$this->save_card_user_id( get_current_user_id(), $params['IP_USER_ID'] );
 				}
 
-				if ( $order->get_total() > 0 ) {
-					do_action( 'paymentfor_wc_card_process_payment', $response, $order );
-					$this->process_response( $response, $order );
-					if ( '1' === $this->card_kakutei ) {
-						$order->payment_complete();
+				if ( ! $is_notified ) {
+					if ( $order->get_total() > 0 ) {
+						do_action( 'paymentfor_wc_card_process_payment', $response, $order );
+						if ( false !== $this->process_response( $response, $order ) ) {
+							if ( '1' === $this->card_kakutei ) {
+								$order->payment_complete();
+							} else {
+								$order->update_status( 'processing', __( 'Credit is completed.', 'paymentfor-gateway-for-woocommerce' ) );
+							}
+						}
 					} else {
-						$order->update_status( 'processing', __( 'Credit is completed.', 'paymentfor-gateway-for-woocommerce' ) );
+						$order->payment_complete();
 					}
-				} else {
-					$order->payment_complete();
 				}
 
 				// Remove cart.
@@ -947,6 +960,7 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 	 *
 	 * @param array $response The response data.
 	 * @param array $order    WC_Order instance.
+	 * @return bool False if the payment had already been processed by the notification, true otherwise.
 	 */
 	public function process_response( $response, $order ) {
 
@@ -960,18 +974,21 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 			}
 		}
 
-		$sid = sanitize_text_field( wp_unslash( $response[1] ) );
-		if ( ! Paymentfor_WC_Payment_Logger::has_log( $order->get_id(), $sid ) ) {
-			$status   = ( '1' === $card_kakutei ) ? 'capture' : 'authorize';
-			$log_data = array(
-				'seq'          => '',
-				'response'     => $response,
-				'status'       => $status,
-				'payment_type' => 'card',
-				'log_type'     => '',
-				'cvs_store'    => '',
-			);
-			Paymentfor_WC_Payment_Logger::add_log( $order->get_id(), $sid, $log_data );
+		$sid      = sanitize_text_field( wp_unslash( $response[1] ) );
+		$status   = ( '1' === $card_kakutei ) ? 'capture' : 'authorize';
+		$log_data = array(
+			'seq'          => '',
+			'response'     => $response,
+			'status'       => $status,
+			'payment_type' => 'card',
+			'log_type'     => '',
+			'cvs_store'    => '',
+		);
+		if ( ! Paymentfor_WC_Payment_Logger::add_log_once( $order->get_id(), $sid, $log_data ) ) {
+			// The order has already been updated by the notification.
+			do_action( 'paymentfor_wc_process_response', $response, $order );
+
+			return false;
 		}
 
 		$order->update_meta_data( PAYMENTFOR_WC_METAKEY_SID, $sid );
@@ -990,6 +1007,8 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 		}
 
 		do_action( 'paymentfor_wc_process_response', $response, $order );
+
+		return true;
 	}
 
 	/**
@@ -1035,13 +1054,33 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 	}
 
 	/**
+	 * Get the card user ID to be sent for the customer whose card has not been registered.
+	 *
+	 * @since 1.0.8
+	 * @param int $customer_id Customer ID.
+	 * @return string Card user ID (within 16 characters).
+	 */
+	private function get_new_card_user_id( $customer_id ) {
+
+		// The same ID is used until the card is registered, since the payment may be started more than once.
+		$card_user_id = get_user_meta( $customer_id, '_paymentfor_card_user_id_new', true );
+		if ( empty( $card_user_id ) ) {
+			$card_user_id = substr( $this->card_prefix . bin2hex( random_bytes( 8 ) ), 0, 16 );
+			update_user_meta( $customer_id, '_paymentfor_card_user_id_new', $card_user_id );
+		}
+
+		return $card_user_id;
+	}
+
+	/**
 	 * Save the card user ID of the customer whose card has been registered.
 	 *
 	 * @since 1.0.7
-	 * @param int $customer_id Customer ID.
+	 * @param int    $customer_id      Customer ID.
+	 * @param string $new_card_user_id Card user ID sent with the payment request.
 	 * @return void
 	 */
-	private function save_card_user_id( $customer_id ) {
+	private function save_card_user_id( $customer_id, $new_card_user_id ) {
 
 		$customer_id = absint( $customer_id );
 		if ( ! $customer_id ) {
@@ -1050,7 +1089,11 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 
 		$card_user_id = get_user_meta( $customer_id, '_paymentfor_card_user_id', true );
 		if ( empty( $card_user_id ) ) {
-			update_user_meta( $customer_id, '_paymentfor_card_user_id', $this->card_prefix . 'uid' . $customer_id );
+			if ( empty( $new_card_user_id ) ) {
+				// The payment was started before the ID was stored in the order.
+				$new_card_user_id = $this->card_prefix . 'uid' . $customer_id;
+			}
+			update_user_meta( $customer_id, '_paymentfor_card_user_id', $new_card_user_id );
 		}
 	}
 
@@ -1159,6 +1202,17 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 	 */
 	private function redirect_to_checkout_with_error( $order_id = null ) {
 
+		$order = $order_id ? wc_get_order( $order_id ) : false;
+		if ( $order ) {
+			$payment_page_url = paymentfor_wc_get_payment_page_url( $order );
+			if ( wc_get_checkout_url() !== $payment_page_url ) {
+				// The payment was started on the order pay page.
+				wc_add_notice( __( 'Your credit card information is incorrect.', 'paymentfor-gateway-for-woocommerce' ), 'error' );
+				wp_safe_redirect( $payment_page_url );
+				die();
+			}
+		}
+
 		$checkout_page_id = wc_get_page_id( 'checkout' );
 		$is_block         = has_block( 'woocommerce/checkout', $checkout_page_id );
 		if ( $is_block ) {
@@ -1198,7 +1252,7 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 
 		try {
 			// phpcs:disable WordPress.Security.NonceVerification.Missing -- External payment gateway callback, nonce not applicable.
-			$order_id = filter_input( INPUT_POST, 'FUKA', FILTER_SANITIZE_NUMBER_INT );
+			$order_id = paymentfor_wc_get_notification_param( 'FUKA', FILTER_SANITIZE_NUMBER_INT );
 			if ( ! $order_id ) {
 				throw new Exception();
 			}
@@ -1207,15 +1261,15 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				throw new Exception( 'invalid_source' );
 			}
 
-			$seq     = filter_input( INPUT_POST, 'SEQ', FILTER_SANITIZE_NUMBER_INT );
-			$date    = filter_input( INPUT_POST, 'DATE', FILTER_SANITIZE_SPECIAL_CHARS );
-			$time    = filter_input( INPUT_POST, 'TIME', FILTER_SANITIZE_SPECIAL_CHARS );
-			$ip      = filter_input( INPUT_POST, 'IP', FILTER_SANITIZE_SPECIAL_CHARS );
-			$sid     = filter_input( INPUT_POST, 'SID', FILTER_SANITIZE_SPECIAL_CHARS );
-			$kingaku = filter_input( INPUT_POST, 'KINGAKU', FILTER_SANITIZE_SPECIAL_CHARS );
-			$cvs     = filter_input( INPUT_POST, 'CVS', FILTER_SANITIZE_SPECIAL_CHARS );
-			$scode   = filter_input( INPUT_POST, 'SCODE', FILTER_SANITIZE_SPECIAL_CHARS );
-			$shonin  = filter_input( INPUT_POST, 'SHONIN', FILTER_SANITIZE_SPECIAL_CHARS );
+			$seq     = paymentfor_wc_get_notification_param( 'SEQ', FILTER_SANITIZE_NUMBER_INT );
+			$date    = paymentfor_wc_get_notification_param( 'DATE' );
+			$time    = paymentfor_wc_get_notification_param( 'TIME' );
+			$ip      = paymentfor_wc_get_notification_param( 'IP' );
+			$sid     = paymentfor_wc_get_notification_param( 'SID' );
+			$kingaku = paymentfor_wc_get_notification_param( 'KINGAKU' );
+			$cvs     = paymentfor_wc_get_notification_param( 'CVS' );
+			$shonin  = paymentfor_wc_get_notification_param( 'SHONIN' );
+			$user_id = paymentfor_wc_get_notification_param( 'IP_USER_ID' );
 			// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 			if ( ! $sid ) {
@@ -1239,7 +1293,7 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 			// An active subscription is rejected by the status check below, so the card for the changed payment method is saved here.
 			$is_subscription = function_exists( 'wcs_is_subscription' ) && wcs_is_subscription( $order );
 			if ( $is_subscription && paymentfor_wc_is_sid_for_order( $sid, $this->card_prefix, $order_id ) ) {
-				$this->save_card_user_id( $order->get_meta( PAYMENTFOR_WC_METAKEY_CUSTOMER, true ) );
+				$this->save_card_user_id( $order->get_meta( PAYMENTFOR_WC_METAKEY_CUSTOMER, true ), $order->get_meta( PAYMENTFOR_WC_METAKEY_USER_ID, true ) );
 			}
 
 			if ( ! $order->has_status( array( 'pending', 'on-hold', 'failed' ) ) ) {
@@ -1254,7 +1308,23 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				throw new Exception( 'amount_mismatch' );
 			}
 
-			$this->save_card_user_id( $order->get_meta( PAYMENTFOR_WC_METAKEY_CUSTOMER, true ) );
+			// The user ID is compared only when it is returned and the order holds the one sent with the payment request.
+			if ( $user_id && $order->meta_exists( PAYMENTFOR_WC_METAKEY_USER_ID ) && $order->get_meta( PAYMENTFOR_WC_METAKEY_USER_ID, true ) !== $user_id ) {
+				throw new Exception( 'user_id_mismatch' );
+			}
+
+			// The transaction status is obtained from the payment gateway.
+			$status = $this->confirm_card_transaction( $sid, $order );
+			if ( 'retry' === $status ) {
+				// The status could not be obtained. The notification is expected to be sent again.
+				Paymentfor_WC_Logger::add_log( 'Card notification deferred - Order ID: ' . absint( $order_id ) . ', Reason: inquiry_failed', 'warning' );
+				$this->send_response_code( '9' );
+			}
+			if ( 'capture' !== $status && 'authorize' !== $status ) {
+				throw new Exception( 'not_confirmed' );
+			}
+
+			$this->save_card_user_id( $order->get_meta( PAYMENTFOR_WC_METAKEY_CUSTOMER, true ), $order->get_meta( PAYMENTFOR_WC_METAKEY_USER_ID, true ) );
 
 			$response = array(
 				'OK',
@@ -1264,12 +1334,10 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				$sid,
 				$kingaku,
 				$cvs,
-				$scode,
+				'', // SCODE is not stored.
 				$shonin,
 				$order_id,
 			);
-
-			$status = ( '1' === $this->card_kakutei ) ? 'capture' : 'authorize';
 
 			$log_data = array(
 				'seq'          => $seq,
@@ -1279,13 +1347,16 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 				'log_type'     => 'result_notice',
 				'cvs_store'    => '',
 			);
-			Paymentfor_WC_Payment_Logger::add_log( $order_id, $sid, $log_data );
+			if ( ! Paymentfor_WC_Payment_Logger::add_log_once( $order_id, $sid, $log_data ) ) {
+				// Already processed while waiting for the payment gateway.
+				throw new Exception();
+			}
 
 			$order->update_meta_data( PAYMENTFOR_WC_METAKEY_SID, $sid );
 			$order->save();
 
 			// Update order status to processing.
-			if ( '1' === $this->card_kakutei ) {
+			if ( 'capture' === $status ) {
 				$order->payment_complete();
 			} else {
 				$order->set_status( 'processing' );
@@ -1309,12 +1380,136 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 
 	/**
 	 * Send response code.
+	 *
+	 * @param string $code Response code. '0' for received, '9' to have the notification sent again.
 	 */
-	private function send_response_code() {
+	private function send_response_code( $code = '0' ) {
 
 		header( 'Content-Type: text/plain; charset=Shift_JIS' );
-		echo "0\r\n";
+		echo ( '9' === $code ) ? "9\r\n" : "0\r\n";
 		die();
+	}
+
+	/**
+	 * Obtain the status of a card transaction from the payment gateway.
+	 *
+	 * @param string   $sid   Transaction code.
+	 * @param WC_Order $order Order object.
+	 * @return string 'capture', 'authorize', 'rejected' or 'retry'.
+	 */
+	private function confirm_card_transaction( $sid, $order ) {
+
+		$total = (int) round( (float) $order->get_total() );
+
+		if ( '1' === $this->card_kakutei ) {
+
+			$captured = $this->inquire_card_transaction( Paymentfor_WC_Connection::PAYMENTFOR_CREDIT_CAPTURE_CHECK_URL, $sid );
+			if ( 'OK' === $captured['result'] ) {
+				return ( $total === $captured['kingaku'] ) ? 'capture' : 'rejected';
+			}
+			if ( 'NG' !== $captured['result'] ) {
+				return 'retry';
+			}
+
+			$authorized = $this->inquire_card_transaction( Paymentfor_WC_Connection::PAYMENTFOR_CREDIT_AUTH_CHECK_URL, $sid );
+			if ( 'NG' === $authorized['result'] ) {
+				// Status 3 means captured, which differs from the result above.
+				return ( '3' === $authorized['status'] ) ? 'retry' : 'rejected';
+			}
+			if ( 'OK' !== $authorized['result'] ) {
+				return 'retry';
+			}
+			if ( $total !== $authorized['kingaku'] ) {
+				return 'rejected';
+			}
+
+			// Authorized only. Capture it as configured.
+			$capture = $this->inquire_card_transaction( Paymentfor_WC_Connection::PAYMENTFOR_CREDIT_CAPTURE_URL, $sid );
+			Paymentfor_WC_Logger::add_log( 'Card capture requested on notification - Order ID: ' . absint( $order->get_id() ) . ', Result: ' . $capture['result'] . ( '' !== $capture['status'] ? ', Status: ' . $capture['status'] : '' ) );
+			if ( 'OK' === $capture['result'] ) {
+				return ( $total === $capture['kingaku'] ) ? 'capture' : 'rejected';
+			}
+			if ( 'NG' === $capture['result'] ) {
+				// Status 3 means already captured.
+				return ( '3' === $capture['status'] ) ? 'capture' : 'rejected';
+			}
+			return 'retry';
+		}
+
+		$authorized = $this->inquire_card_transaction( Paymentfor_WC_Connection::PAYMENTFOR_CREDIT_AUTH_CHECK_URL, $sid );
+		if ( 'OK' === $authorized['result'] ) {
+			return ( $total === $authorized['kingaku'] ) ? 'authorize' : 'rejected';
+		}
+		if ( 'NG' !== $authorized['result'] ) {
+			return 'retry';
+		}
+		if ( '3' !== $authorized['status'] ) {
+			return 'rejected';
+		}
+
+		// Already captured.
+		$captured = $this->inquire_card_transaction( Paymentfor_WC_Connection::PAYMENTFOR_CREDIT_CAPTURE_CHECK_URL, $sid );
+		if ( 'OK' === $captured['result'] ) {
+			return ( $total === $captured['kingaku'] ) ? 'capture' : 'rejected';
+		}
+		return ( 'NG' === $captured['result'] ) ? 'rejected' : 'retry';
+	}
+
+	/**
+	 * Send a request with IP and SID to the payment gateway, and parse the result.
+	 *
+	 * @param string $url Request URL.
+	 * @param string $sid Transaction code.
+	 * @return array {
+	 *     Parsed result.
+	 *
+	 *     @type string   $result  'OK', 'NG' or 'RETRY'.
+	 *     @type int|null $kingaku Amount, set when the result is 'OK'.
+	 *     @type string   $status  Status number, set when the result is 'NG' and it is returned.
+	 * }
+	 */
+	private function inquire_card_transaction( $url, $sid ) {
+
+		$inquiry = array(
+			'result'  => 'RETRY',
+			'kingaku' => null,
+			'status'  => '',
+		);
+
+		try {
+			$p4conn = new Paymentfor_WC_Connection();
+			$p4conn->set_connection_timeout( 10 );
+			$response = $p4conn->connection(
+				array(
+					'IP'  => $this->ip_code,
+					'SID' => $sid,
+				),
+				$url
+			);
+		} catch ( Exception $e ) {
+			return $inquiry;
+		}
+
+		if ( ! is_array( $response ) || empty( $response[0] ) ) {
+			return $inquiry;
+		}
+
+		$line = trim( $response[0] );
+		if ( 0 === strpos( $line, 'C-CHECK:OK' ) ) {
+			// The result is used only when it is for the requested transaction and has an amount.
+			if ( preg_match( '/(?<![A-Z_])SID=([0-9A-Za-z]+)/', $line, $sid_matches ) && $sid_matches[1] === $sid && preg_match( '/(?<![A-Z_])KINGAKU=(\d+)/', $line, $kingaku_matches ) ) {
+				$inquiry['result']  = 'OK';
+				$inquiry['kingaku'] = (int) $kingaku_matches[1];
+			}
+		} elseif ( 0 === strpos( $line, 'C-CHECK:NG' ) ) {
+			$inquiry['result'] = 'NG';
+			// The status number is on the first or the second line.
+			if ( preg_match( '/STATUS=(\d+)/', $line . ' ' . ( isset( $response[1] ) ? $response[1] : '' ), $status_matches ) ) {
+				$inquiry['status'] = $status_matches[1];
+			}
+		}
+
+		return $inquiry;
 	}
 
 	/**
@@ -1460,7 +1655,7 @@ class WC_Gateway_Paymentfor_WC extends WC_Payment_Gateway {
 		$params['PASS'] = $this->ip_pass;
 		$params['SID']  = $sid;
 
-		if ( '1' === $this->card_kakutei ) {
+		if ( $status_detail['can_refund'] ) {
 			$send_url = Paymentfor_WC_Connection::PAYMENTFOR_CREDIT_CANCELLATION_URL;
 			$status   = 'refund';
 		} else {

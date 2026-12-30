@@ -464,7 +464,7 @@ class Paymentfor_WC_Admin_Order {
 
 		check_ajax_referer( 'paymentfor-wc-settlement_actions', 'security' );
 
-		if ( ! ( current_user_can( 'editor' ) || current_user_can( 'administrator' ) || current_user_can( 'shop_manager' ) || current_user_can( 'edit_shop_orders' ) ) ) {
+		if ( ! current_user_can( 'edit_shop_orders' ) ) {
 			wp_die( 'You do not have sufficient permissions to perform this action.', 403 );
 		}
 

@@ -101,12 +101,20 @@ class WC_Gateway_Paymentfor_WC_Subscriptions extends WC_Gateway_Paymentfor_WC {
 				$params['PAYMODE']    = '10';
 
 				$send_url = Paymentfor_WC_Connection::PAYMENTFOR_CREDIT_USER_URL;
-				$p4conn   = new Paymentfor_WC_Connection();
-				$response = $p4conn->connection( $params, $send_url );
+				try {
+					$p4conn   = new Paymentfor_WC_Connection();
+					$response = $p4conn->connection( $params, $send_url );
 
-				if ( ! is_array( $response ) || empty( $response[0] ) ) {
-					$message = __( 'Subscription payment processing failed.', 'paymentfor-gateway-for-woocommerce' );
-					throw new Paymentfor_WC_Exception( wp_json_encode( $response ), $message );
+					if ( ! is_array( $response ) || empty( $response[0] ) ) {
+						$message = __( 'Subscription payment processing failed.', 'paymentfor-gateway-for-woocommerce' );
+						throw new Paymentfor_WC_Exception( wp_json_encode( $response ), $message );
+					}
+				} catch ( Paymentfor_WC_Exception $e ) {
+					// The payment may have been completed by the notification even if the response is not received.
+					if ( Paymentfor_WC_Payment_Logger::has_log( $order_id, $sid ) ) {
+						return;
+					}
+					throw $e;
 				}
 				if ( 'OK' !== $response[0] ) {
 					$message = __( 'Subscription payment processing failed.', 'paymentfor-gateway-for-woocommerce' );
